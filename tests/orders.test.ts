@@ -348,10 +348,11 @@ describe('tracking and cancelling', () => {
   });
 
   test('other users can neither see nor cancel an order', async () => {
-    const { order } = await placed();
+    const { user: owner, order } = await placed();
     const stranger = await eater();
     await expect(trackOrder(db, stranger, order.order_id)).rejects.toEqual(refused('NOT_FOUND'));
     await expect(cancelOrder(db, stranger, order.order_id)).rejects.toEqual(refused('NOT_FOUND'));
     expect(await listOrders(db, stranger)).toEqual([]);
+    expect((await listOrders(db, owner)).map(o => o.status)).not.toContain('CANCELLED');
   });
 });
