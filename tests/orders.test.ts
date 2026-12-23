@@ -179,7 +179,8 @@ describe('preview', () => {
     await addToCart(db, user, { dish_id: 'D0001' });
     expect((await previewOrder(db, user)).required_acknowledgements).toEqual([]);
     expect((await previewOrder(db, user, { max_total: 300 })).required_acknowledgements).toEqual(['over_budget']);
-    expect((await previewOrder(db, user, { max_total: 900 })).required_acknowledgements).toEqual([]);
+    await addToCart(db, user, { dish_id: 'D0001' }); // now ₹686: over the ₹500 budget, under a stated ₹900
+    expect((await previewOrder(db, user, { max_total: 900 })).required_acknowledgements).toEqual(['over_budget']);
   });
 });
 
@@ -198,8 +199,8 @@ describe('placing an order', () => {
 
   test('the same id used many times at once makes exactly one order', async () => {
     const { user, preview } = await ready();
-    const results = await Promise.allSettled(Array.from({ length: 8 }, () => placeOrder(db, user, preview)));
-    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    const results = await Promise.all(Array.from({ length: 8 }, () => placeOrder(db, user, preview).then(() => 'ok', e => e.code)));
+    expect(results.sort()).toEqual([...Array(7).fill('CONFIRMATION_USED'), 'ok']);
     expect(await listOrders(db, user)).toHaveLength(1);
   });
 
