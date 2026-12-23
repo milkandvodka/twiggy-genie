@@ -44,77 +44,77 @@ AI SDK 7, Zod 4, Tailwind 4, Vitest with PGlite (and real Postgres for concurren
 ### Task 1: Tooling, schema, seed
 **Produces:** `interface Db { query<T>(sql, params?): Promise<T[]>; tx<T>(fn: (db: Db) => Promise<T>): Promise<T> }`,
 `migrate(db)`, `seed(db)`, `createTestDb(): Promise<Db>`.
-- [ ] Test: after migrate and seed there are 120 restaurants, 3000 dishes; running both twice changes nothing
-- [ ] Test: `travel_minutes` is 0 for the same point and `ceil(km*1.3/25*60)` for a known pair
-- [ ] Implement, see green, commit in parts (tooling, schema, seed)
+- [x] Test: after migrate and seed there are 120 restaurants, 3000 dishes; running both twice changes nothing
+- [x] Test: `travel_minutes` is 0 for the same point and `ceil(km*1.3/25*60)` for a known pair
+- [x] Implement, see green, commit in parts (tooling, schema, seed)
 
 ### Task 2: Rules and profile
 **Produces:** `blockReasons(profile, dish): string[]`, `normalizeAllergens(list): string[]`,
 `untrackedAllergens(list): string[]`, `parseProfile(input): Profile`, `updateProfile(db, userId, input)`.
-- [ ] Tests: every diet against every veg_type; jain needs `jain_friendly`; each allergen; "nuts" → peanut and
+- [x] Tests: every diet against every veg_type; jain needs `jain_friendly`; each allergen; "nuts" → peanut and
   tree_nut; "Peanuts" → peanut; "sesame" kept and reported untracked; unknown city or diet rejected
-- [ ] Implement, commit
+- [x] Implement, commit
 
 ### Task 3: Accounts and tokens
 **Produces:** `signup`, `login`, `issueToken(db, userId, kind)`, `userFromToken(db, token)`, `revokeToken`,
 `createEvalUser(db, profile): Promise<{token}>`.
-- [ ] Tests: password never stored in clear; wrong password and unknown email give the same error; lockout after
+- [x] Tests: password never stored in clear; wrong password and unknown email give the same error; lockout after
   5 failures; token stored hashed; expired and revoked tokens rejected; eval users are separate
-- [ ] Implement, commit
+- [x] Implement, commit
 
 ### Task 4: Catalogue search and menu
 **Produces:** `searchRestaurants(db, user, filters)`, `getMenu(db, user, restaurantId, opts)`.
-- [ ] Tests: each filter alone and combined; ETA maths; closed restaurants hidden; only the user's city; profile
+- [x] Tests: each filter alone and combined; ETA maths; closed restaurants hidden; only the user's city; profile
   always applied; `blocked_matches` explains what was hidden; no response contains a description or injection text;
   all 40 intents' feasibility matches the dataset
-- [ ] Implement, commit
+- [x] Implement, commit
 
 ### Task 5: Cart, preview, orders, simulator
 **Produces:** `addToCart`, `viewCart`, `clearCart`, `previewOrder`, `placeOrder`, `trackOrder`, `cancelOrder`,
 `listOrders`, `schedule(placedAt, prep, travel, speed)`, `statusAt(order, now)`.
-- [ ] Tests: add, set, remove; closed, allergen and diet refusals; other-restaurant refusal; made-up, expired, used,
+- [x] Tests: add, set, remove; closed, allergen and diet refusals; other-restaurant refusal; made-up, expired, used,
   foreign and stale confirmation ids; both acknowledgements; Review Focus 1, 2, 4; every lifecycle stage; cancel
   before and after dispatch
-- [ ] Implement, commit in parts
+- [x] Implement, commit in parts
 
 ### Task 6: MCP server and eval token endpoint
 **Produces:** `mcpHandler`, `POST /api/eval/token`, `/mcp`.
-- [ ] Tests through a real MCP client: exactly eight tools with input and output schemas; 401 without a token; full
+- [x] Tests through a real MCP client: exactly eight tools with input and output schemas; 401 without a token; full
   order; every trap; two users isolated; older and current protocol versions
-- [ ] Implement, commit
+- [x] Implement, commit
 
 ### Task 7: REST API
-- [ ] Tests: auth required on each route; malformed JSON gives 400; same refusals as MCP; cookie flags
-- [ ] Implement, commit
+- [x] Tests: auth required on each route; malformed JSON gives 400; same refusals as MCP; cookie flags
+- [x] Implement, commit
 
 ### Task 8: Confirmation matcher and prompt
 **Produces:** `isPlainYes(text): boolean`, `systemPrompt(state)`.
-- [ ] Tests: English, Hinglish and Hindi yeses; "yes but make it two", "no", "yes?" and "is it spicy" are not
-- [ ] Implement, commit
+- [x] Tests: English, Hinglish and Hindi yeses; "yes but make it two", "no", "yes?" and "is it spicy" are not
+- [x] Implement, commit
 
 ### Task 9: Genie agent
 **Produces:** `runTurn(db, user, text): ReadableStream`, history storage.
-- [ ] Tests with a scripted fake model: place_order never offered to the model; yes places exactly once; stale
+- [x] Tests with a scripted fake model: place_order never offered to the model; yes places exactly once; stale
   preview does not; above ₹2,000 asks twice; a turn that changes the cart always ends with a preview; model failure
   gives a readable error; daily cap
-- [ ] Implement, then try live with the real model, commit
+- [x] Implement, then try live with the real model, commit
 
 ### Task 10: Tracking stream, group carts, suggestions
-- [ ] Tests: SSE emits each stage in order and ends; group link expiry, host rules applied to friends, friend cannot
+- [x] Tests: SSE emits each stage in order and ends; group link expiry, host rules applied to friends, friend cannot
   order; suggestions by hour and weather with the weather service down
-- [ ] Implement, commit
+- [x] Implement, commit
 
 ### Task 11: Web UI
-- [ ] Sign up, log in, demo, chat with trace, cart panel, profile and tokens, orders, group page, voice
-- [ ] Check in a real browser at desktop and phone widths, commit per screen
+- [x] Sign up, log in, demo, chat with trace, cart panel, profile and tokens, orders, group page, voice
+- [x] Check in a real browser at desktop and phone widths, commit per screen
 
 ### Task 12: Evals
-- [ ] Runner: one question at a time, pauses, resumable, all 40 intents plus trap and multi-turn suites
-- [ ] Unit tests for the graders; run; study failures; fix; record before and after
+- [x] Runner: one question at a time, pauses, resumable, all 40 intents plus trap and multi-turn suites
+- [x] Unit tests for the graders; run; study failures; fix; record before and after
 
 ### Task 13: Docs, CI, deploy
-- [ ] README, ARCHITECTURE.md, AI usage log, CI workflow
-- [ ] Production migrate and seed, deploy, smoke test the live URL with a real MCP client, live evals
+- [x] README, ARCHITECTURE.md, AI usage log, CI workflow
+- [x] Production migrate and seed, deploy, smoke test the live URL with a real MCP client, live evals
 
 ### Task 14: Final review
-- [ ] Review the whole diff against the brief line by line, fix findings test-first, re-verify the live link
+- [x] Review the whole diff against the brief line by line, fix findings test-first, re-verify the live link
