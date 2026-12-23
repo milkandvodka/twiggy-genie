@@ -18,6 +18,8 @@ function wrap(q: Pick<pg.ClientBase, 'query'>): Omit<Db, 'tx'> {
 }
 
 export function poolDb(pool: pg.Pool): Db {
+  // Neon closes idle connections when it goes to sleep. Without a listener, Node treats that as a fatal error.
+  pool.on('error', error => console.error('Idle database connection lost:', error.message));
   return {
     ...wrap(pool),
     async tx(fn) {

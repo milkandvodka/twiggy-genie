@@ -1,6 +1,8 @@
-import { beforeAll, expect, test } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 import type { Db } from '@/lib/db';
 import { migrate } from '@/scripts/migrate';
+import pg from 'pg';
+import { poolDb } from '@/lib/db';
 import { login } from '@/lib/auth';
 import { seed, seedTestLogins, TEST_LOGINS } from '@/scripts/seed';
 import { createTestDb } from './helpers';
@@ -52,4 +54,13 @@ test('the test logins work, and seeding them again puts their profiles back', as
   for (const { email, password, profile } of TEST_LOGINS) {
     expect(await login(db, { email, password })).toMatchObject({ email, diet: profile.diet, allergens: profile.allergens, city: profile.city });
   }
+});
+
+test('an idle connection that drops, as when the database goes to sleep, doesn’t crash the server', () => {
+  const pool = new pg.Pool({ connectionString: 'postgres://nobody@localhost/none' });
+  poolDb(pool);
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect(() => pool.emit('error', new Error('Connection terminated unexpectedly'), {} as pg.PoolClient)).not.toThrow();
+  expect(log).toHaveBeenCalled();
+  log.mockRestore();
 });
