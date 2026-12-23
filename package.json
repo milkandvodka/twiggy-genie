@@ -14,7 +14,8 @@
     "test": "vitest run",
     "db:migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
-    "evals": "tsx --env-file-if-exists=.env.local evals/run.ts"
+    "evals": "tsx --env-file-if-exists=.env.local evals/run.ts",
+    "mcp-check": "tsx evals/mcp-check.ts"
   },
   "dependencies": {
     "@ai-sdk/mcp": "^2.0.121",
