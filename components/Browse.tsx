@@ -37,6 +37,7 @@ export function Browse() {
         </form>
 
         {error && <p className="problem mt-6" role="alert">{error}</p>}
+        {!data && !error && <p className="mt-6 text-ink-soft" role="status">Finding what’s open near you</p>}
         {data && (
           <p className="mt-6 text-ink-soft" role="status">
             {data.total_restaurants ? `${data.total_restaurants} open ${data.total_restaurants === 1 ? 'restaurant has' : 'restaurants have'} something for you.` : 'Nothing matches. Try a higher price or more time.'}

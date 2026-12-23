@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** Calls our API and throws an Error whose message can be shown to the user as it is. */
 export async function api<T = any>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -19,15 +19,21 @@ export const announceChange = () => window.dispatchEvent(new Event(CHANGED));
 export function useApi<T>(path: string, pollMs?: number) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
+  const latest = useRef(path);
   const reload = useCallback(
-    () => api<T>(path).then(d => (setData(d), setError('')), e => setError(e.message)),
+    () => api<T>(path).then(
+      // A slow answer to an earlier search must not replace the current one.
+      d => void (latest.current === path && (setData(d), setError(''))),
+      e => void (latest.current === path && setError(e.message)),
+    ),
     [path],
   );
   useEffect(() => {
+    latest.current = path;
     void reload();
     window.addEventListener(CHANGED, reload);
     const timer = pollMs ? setInterval(reload, pollMs) : undefined;
     return () => (window.removeEventListener(CHANGED, reload), clearInterval(timer));
-  }, [reload, pollMs]);
+  }, [reload, path, pollMs]);
   return { data, error, setData, reload };
 }
