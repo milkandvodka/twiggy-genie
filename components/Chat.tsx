@@ -50,7 +50,10 @@ export function Chat({ name, history }: { name: string; history: UIMessage[] }) 
   useEffect(() => {
     if (finishedTools) announceChange();
   }, [finishedTools]);
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [messages, status]);
+  useEffect(() => {
+    // Braces matter: newer browsers return a promise here, and React would take it for a cleanup function.
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [messages, status]);
 
   // Someone who spoke gets a spoken answer.
   const { speak } = voice;
@@ -100,7 +103,7 @@ export function Chat({ name, history }: { name: string; history: UIMessage[] }) 
       <form onSubmit={submit} className="border-t border-steel-line bg-white px-3 py-3 sm:px-6">
         <div className="mx-auto flex max-w-2xl items-center gap-2">
           <label htmlFor="message" className="sr-only">Message to Genie</label>
-          <input id="message" className="field" autoComplete="off" maxLength={2000} value={voice.listening ? voice.heard : draft} readOnly={voice.listening}
+          <input id="message" className="field" autoComplete="off" autoFocus maxLength={2000} value={voice.listening ? voice.heard : draft} readOnly={voice.listening}
             onChange={e => setDraft(e.target.value)} placeholder={voice.listening ? 'Listening' : 'Something spicy under ₹300'} />
           {voice.canListen && (
             <>
@@ -165,7 +168,7 @@ function Rich({ text }: { text: string }) {
       {text.split(/\n{2,}/).filter(b => b.trim()).map((block, i) => {
         const lines = block.split('\n');
         return lines.every(l => /^[-*•] /.test(l))
-          ? <ul key={i} className="list-disc space-y-1 pl-5">{lines.map((l, j) => <li key={j}>{bold(l.slice(2))}</li>)}</ul>
+          ? <ul key={i} className="space-y-1 border-l-2 border-steel-line pl-3">{lines.map((l, j) => <li key={j}>{bold(l.slice(2))}</li>)}</ul>
           : <p key={i} className="whitespace-pre-wrap">{bold(block)}</p>;
       })}
     </div>

@@ -38,7 +38,7 @@
     --tooth: 7px;
     mask:
       conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--tooth)) var(--tooth) repeat-x,
-      linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth)) no-repeat;
+      linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) + 1px) no-repeat;
   }
   .bill-rule { @apply border-t border-dashed border-ink-soft/50; }
 }

@@ -55,7 +55,7 @@ export function Bill() {
         <header className="flex items-start justify-between gap-3 pb-3">
           <div>
             <h2 className="text-2xl">{cart.restaurant?.name ?? 'Your cart'}</h2>
-            {cart.restaurant && <p className="text-ink-soft">{cart.restaurant.cuisine}, about {cart.eta_minutes} min away</p>}
+            {cart.restaurant && <p className="text-ink-soft">{cart.restaurant.cuisine}, arrives in about {cart.eta_minutes} min</p>}
           </div>
           {cart.items.length > 0 && <button className="btn-text -mt-2" onClick={clear} disabled={busy}>Empty</button>}
         </header>

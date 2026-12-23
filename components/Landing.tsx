@@ -7,16 +7,16 @@ export function Landing() {
   return (
     <div className="flex min-h-dvh flex-col bg-leaf text-white">
       <Header signedIn={false} />
-      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[1.25fr_1fr] lg:gap-20">
+      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
         <div>
-          <h1 className="text-[clamp(2.5rem,6.2vw,5rem)] font-extrabold leading-[1.02] tracking-tight">“Something spicy under ₹300. No peanuts, I’m vegetarian.”</h1>
+          <h1 className="text-[clamp(2.4rem,5.2vw,4.25rem)] font-extrabold leading-[1.02] tracking-tight">“Something spicy under ₹300. No peanuts, I’m vegetarian.”</h1>
           <p className="mt-6 max-w-[46ch] text-xl text-white/90">That’s all it takes. Genie finds the dish, checks it against your diet and allergies, and orders when you say yes.</p>
           <div className="mt-8"><DemoButton>Try it now, no sign-up</DemoButton></div>
         </div>
         <div className="unroll mx-auto w-full max-w-sm">
           <section className="bill" aria-label="An example order">
             <h2 className="text-2xl">Sweet Corner 85</h2>
-            <p className="pb-3 text-ink-soft">South Indian, about 20 min away</p>
+            <p className="pb-3 text-ink-soft">South Indian, arrives in about 20 min</p>
             <p className="bill-rule flex justify-between gap-3 py-3">
               <span><span className="mr-1.5 align-[-2px]"><VegMark type="veg" /></span>Mysore Masala Dosa</span><strong className="tabular-nums">₹272</strong>
             </p>
