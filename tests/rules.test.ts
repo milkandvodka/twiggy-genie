@@ -50,6 +50,10 @@ describe('allergens', () => {
     [['prawns', 'seafood'], ['shellfish']],
     [['  ', ''], []],
     [['Sesame'], ['sesame']],
+    [['ghee'], ['dairy']], [['Butter', 'curd', 'milk products'], ['dairy']], [['maida'], ['gluten']], [['tofu'], ['soy']],
+    [['hazelnuts'], ['tree_nut']], [['cashew nuts'], ['tree_nut']], [['peanut butter'], ['peanut']],
+    [['Shell fish', 'lobster', 'crustaceans'], ['shellfish']],
+    [['citrus'], ['citrus']],
   ])('%j is understood as %j', (input, expected) => {
     expect(normalizeAllergens(input)).toEqual(expected);
   });
