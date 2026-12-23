@@ -10,3 +10,4 @@ next-env.d.ts
 coverage/
 HANDOFF.md
 neon.ts
+WALKTHROUGH_NOTES.md
