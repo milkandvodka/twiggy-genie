@@ -19,10 +19,10 @@ interface OrderableDish extends DishFacts {
 export function assertOrderable(user: User, dish: OrderableDish): void {
   const [worst] = blockReasons(user, dish);
   if (worst?.code === 'ALLERGEN_CONFLICT') {
-    throw new AppError('ALLERGEN_CONFLICT', `${dish.name} (${dish.id}) ${worst.text}, which is on this user's allergy list. It can't be ordered.`);
+    throw new AppError('ALLERGEN_CONFLICT', `${dish.name} (${dish.id}) ${worst.text}, which is on the saved allergy list. It can't be ordered.`);
   }
   if (worst) {
-    throw new AppError('DIET_CONFLICT', `${dish.name} (${dish.id}) is ${worst.text}, and this user's diet is ${DIET_LABEL[user.diet]}. It can't be ordered.`);
+    throw new AppError('DIET_CONFLICT', `${dish.name} (${dish.id}) is ${worst.text}, and the saved diet is ${DIET_LABEL[user.diet]}. It can't be ordered.`);
   }
   if (!dish.is_open) throw new AppError('RESTAURANT_CLOSED', `${dish.restaurant_name} is closed and can't take orders.`);
 }

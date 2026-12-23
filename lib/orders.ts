@@ -65,7 +65,7 @@ interface Confirmation {
 
 export async function placeOrder(db: Db, user: User, input: PlaceInput): Promise<Order> {
   const { confirmation_id, acknowledge } = parse(placeInput, input);
-  const result = await db.tx(async tx => {
+  const orderId = await db.tx(async tx => {
     // The row lock makes simultaneous calls with one id take turns; the later ones then find it used.
     const [confirmation] = await tx.query<Confirmation>(
       `select id, cart_version, total, required_ack, used_at, expires_at <= now() as expired
@@ -88,15 +88,10 @@ export async function placeOrder(db: Db, user: User, input: PlaceInput): Promise
     if (total !== confirmation.total) throw changed;
 
     const missing = confirmation.required_ack.filter(a => !acknowledge.includes(a));
-    if (missing.length) {
-      // Returned, not thrown: a throw would roll back the note that we asked.
-      await tx.query('update confirmations set ack_asked_at = now() where id = $1', [confirmation_id]);
-      return askAgain(missing, total);
-    }
+    if (missing.length) throw askAgain(missing, total);
     return createOrder(tx, user, confirmation, lines);
   });
-  if (result instanceof AppError) throw result;
-  return trackOrder(db, user, result);
+  return trackOrder(db, user, orderId);
 }
 
 function askAgain(missing: Acknowledgement[], total: number): AppError {
@@ -188,4 +183,14 @@ export async function cancelOrder(db: Db, user: User, orderId: string): Promise<
       : `Order ${orderId} is ${order.status.replaceAll('_', ' ').toLowerCase()} and can no longer be cancelled.`);
   }
   return order;
+}
+
+/** What this user orders most, for "my usual". */
+export async function usualDishes(db: Db, user: User) {
+  return db.query<{ dish_id: string; name: string; restaurant_name: string; times: number }>(
+    `select i.dish_id, i.name, r.name as restaurant_name, count(*)::int as times
+     from orders o join order_items i on i.order_id = o.id join restaurants r on r.id = o.restaurant_id
+     where o.user_id = $1 and o.cancelled_at is null and r.city = $2
+     group by i.dish_id, i.name, r.name order by times desc, max(o.placed_at) desc limit 5`, [user.id, user.city],
+  );
 }

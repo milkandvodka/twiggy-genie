@@ -85,7 +85,6 @@ create table confirmations (
   cart_version integer not null,
   total        integer not null,
   required_ack text[] not null default '{}',
-  ack_asked_at timestamptz, -- when place_order last refused for want of an acknowledgement
   created_at   timestamptz not null default now(),
   expires_at   timestamptz not null,
   used_at      timestamptz
