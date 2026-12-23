@@ -1,0 +1,11 @@
+.neon
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+.vercel
+.superpowers/
+coverage/
+HANDOFF.md
