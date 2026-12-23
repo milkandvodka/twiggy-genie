@@ -76,7 +76,7 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
   const order = compare[f.sort];
   const restaurants = [...found.values()];
   for (const r of restaurants) r.matching_dishes = r.matching_dishes.sort(order).slice(0, f.dishes_per_restaurant);
-  restaurants.sort((a, b) => order(a.matching_dishes[0], b.matching_dishes[0]));
+  restaurants.sort((a, b) => (f.sort === 'rating' ? b.rating - a.rating : 0) || order(a.matching_dishes[0], b.matching_dishes[0]));
 
   const cuisines = await db.query<{ cuisine: string }>(
     'select distinct cuisine from restaurants where city = $1 and is_open order by cuisine', [user.city],

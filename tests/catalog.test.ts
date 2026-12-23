@@ -129,8 +129,8 @@ describe('search', () => {
   ] as const)('sorts by %s', async (sort, ordered) => {
     const r = await search(await eater('nonveg', 'Pune'), { sort });
     for (const x of r.restaurants) x.matching_dishes.slice(1).forEach((d, i) => expect(ordered(x.matching_dishes[i], d)).toBe(true));
-    const best = r.restaurants.map(x => x.matching_dishes[0]);
-    best.slice(1).forEach((d, i) => expect(ordered(best[i], d)).toBe(true));
+    const best = sort === 'rating' ? r.restaurants : r.restaurants.map(x => x.matching_dishes[0]);
+    (best as any[]).slice(1).forEach((d, i) => expect(ordered(best[i], d)).toBe(true));
   });
 
   test('respects limits but still counts every match', async () => {
