@@ -194,7 +194,7 @@ class Turn {
     const result = streamText({
       model: this.o.model ?? genieModel(),
       ...GENIE_OPTIONS,
-      instructions: await buildInstructions(db, user),
+      instructions: await buildInstructions(db, user, this.language),
       messages: await convertToModelMessages(trim(messages), { tools, ignoreIncompleteToolCalls: true }),
       tools,
       // A lone, successful preview is the end of the turn: what follows is ours to say, and waiting for the model would only be slower.

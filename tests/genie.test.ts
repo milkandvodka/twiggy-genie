@@ -257,6 +257,14 @@ describe('what the model is told', () => {
     await say('hello', model);
     expect(prompt(model)).not.toContain('secret');
   });
+
+  test.each([
+    ['मुझे डोसा चाहिए', /every sentence in Hindi, in Devanagari/i], ['kuch teekha chahiye', /every sentence in Hinglish/i], ['something spicy', /every sentence in English/i],
+  ])('is told which language to answer "%s" in', async (text, expected) => {
+    const model = scripted({ say: 'ok' });
+    await say(text, model);
+    expect(prompt(model)).toMatch(expected);
+  });
 });
 
 describe('failures and limits', () => {
