@@ -3,7 +3,7 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { announceChange, api, useApi } from '@/lib/client';
-import { describeTool } from '@/lib/trace';
+import { awaitsYes, describeTool } from '@/lib/trace';
 import { Tracking } from './Tracking';
 import { useVoice, type VoiceLanguage } from './useVoice';
 
@@ -17,13 +17,6 @@ const transport = new DefaultChatTransport({
 });
 
 const textOf = (m: UIMessage) => m.parts.map(p => (p.type === 'text' ? p.text : '')).filter(Boolean).join('\n');
-
-/** True when the last reply ended by asking for a yes. */
-function awaitingYes(m: UIMessage | undefined): boolean {
-  const tool: any = m?.role === 'assistant' ? m.parts.findLast(p => p.type === 'dynamic-tool') : null;
-  if (tool?.toolName === 'preview_order') return tool.state === 'output-available' && !tool.output.isError;
-  return tool?.toolName === 'place_order' && Boolean(tool.output?.isError) && /are you sure|pakka/i.test(textOf(m!));
-}
 
 export function Chat({ name, history }: { name: string; history: UIMessage[] }) {
   const { messages, sendMessage, setMessages, status, error, clearError } = useChat({ messages: history, transport, onFinish: announceChange });
@@ -90,7 +83,7 @@ export function Chat({ name, history }: { name: string; history: UIMessage[] }) 
             {status === 'submitted' && <li className="blink text-ink-soft">Genie is thinking</li>}
           </ol>
           {error && <p className="problem mt-4" role="alert">{readError(error)}</p>}
-          {!busy && awaitingYes(last) && (
+          {!busy && awaitsYes(last) && (
             <div className="mt-4 flex flex-wrap gap-2">
               <button className="btn-main" onClick={() => send('Yes, place it')}>Yes, place it</button>
               <button className="btn-quiet" onClick={() => send('No, not this')}>No, not this</button>

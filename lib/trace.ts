@@ -1,3 +1,5 @@
+import type { UIMessage } from 'ai';
+
 /** Turns a tool call into a sentence for the person watching. */
 
 const rupees = (n: number) => `₹${n?.toLocaleString('en-IN')}`;
@@ -53,4 +55,12 @@ export function describeTool(name: string, input: any, output?: any): string {
     default:
       return name.replaceAll('_', ' ');
   }
+}
+
+/** Whether a reply ended by asking for a yes, so that the chat can offer buttons for it. */
+export function awaitsYes(message: UIMessage | undefined): boolean {
+  const tool: any = message?.role === 'assistant' ? message.parts.findLast(p => p.type === 'dynamic-tool') : null;
+  if (tool?.state !== 'output-available') return false;
+  if (tool.toolName === 'preview_order') return !tool.output.isError;
+  return tool.toolName === 'place_order' && Boolean(tool.output.isError) && tool.output.content[0].text.includes('ACKNOWLEDGEMENT_REQUIRED');
 }

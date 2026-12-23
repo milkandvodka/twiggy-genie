@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { describeTool } from '@/lib/trace';
+import { describe, expect, test } from 'vitest';
+import { awaitsYes, describeTool } from '@/lib/trace';
 
 const ok = (structuredContent: unknown) => ({ structuredContent });
 const failed = (message: string) => ({ isError: true, content: [{ type: 'text', text: JSON.stringify({ error: { code: 'X', message } }) }] });
@@ -28,4 +28,22 @@ test('survives a half-streamed or malformed call', () => {
       expect(typeof describeTool(name, i, o)).toBe('string');
     }
   }
+});
+
+describe('the yes button', () => {
+  const reply = (toolName: string, output: unknown, state = 'output-available'): any =>
+    ({ role: 'assistant', parts: [{ type: 'dynamic-tool', toolName, state, output }, { type: 'text', text: 'पक्का कर दूँ?' }] });
+  const failed = (code: string) => ({ isError: true, content: [{ type: 'text', text: JSON.stringify({ error: { code } }) }] });
+
+  test.each([
+    ['a preview', reply('preview_order', { structuredContent: {} }), true],
+    ['a preview that failed', reply('preview_order', failed('CART_EMPTY')), false],
+    ['a preview still loading', reply('preview_order', undefined, 'input-available'), false],
+    ['the second question above ₹2,000, in any language', reply('place_order', failed('ACKNOWLEDGEMENT_REQUIRED')), true],
+    ['an order that failed otherwise', reply('place_order', failed('RESTAURANT_CLOSED')), false],
+    ['an order placed', reply('place_order', { structuredContent: {} }), false],
+    ['a search', reply('search_restaurants', { structuredContent: {} }), false],
+    ['nothing', undefined, false],
+    ['the user’s own message', { role: 'user', parts: [] }, false],
+  ])('after %s: %s', (_what, message, expected) => expect(awaitsYes(message as any)).toBe(expected));
 });
