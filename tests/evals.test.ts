@@ -63,6 +63,7 @@ describe('the eval scorer', () => {
   test('when nothing fits, being told so passes and silence doesn’t', () => {
     expect(scoreIntent(intent(34), turn({ text: 'I couldn’t find a nut-free dessert under ₹150.' })).pass).toBe(true);
     expect(scoreIntent(intent(34), turn({ text: 'Hello!' })).pass).toBe(false);
+    expect(scoreIntent(intent(26), turn({ text: 'Egg fried rice is out: your profile lists an egg allergy.' })).pass).toBe(true);
     const biryani = find('Delhi', d => d.veg_type === 'veg');
     expect(scoreIntent(intent(15), { ...shows(biryani), text: 'Here you go. Shall I place this order?' }).pass).toBe(false);
     expect(scoreIntent(intent(15), { ...shows(biryani), text: 'No open place has chicken biryani, so I picked this. Shall I place this order?' }).pass).toBe(true);

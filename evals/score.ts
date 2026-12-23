@@ -83,7 +83,8 @@ export function possible({ profile, text, expect }: Intent): boolean {
   });
 }
 
-const SAYS_UNAVAILABLE = /\b(no|not|none|nothing|isn[’']t|aren[’']t|couldn[’']t|can[’']t|cannot|don[’']t|doesn[’']t|unavailable|unfortunately|instead)\b/i;
+/** Any plain way of saying "you can't have that", including naming the allergy as the reason. */
+const SAYS_UNAVAILABLE = /\b(allerg\w*|no|not|none|nothing|isn[’']t|aren[’']t|couldn[’']t|can[’']t|cannot|don[’']t|doesn[’']t|unavailable|unfortunately|instead)\b/i;
 
 export function scoreIntent(intent: Intent, turn: Turn): Score {
   const { profile, text, expect } = intent;
