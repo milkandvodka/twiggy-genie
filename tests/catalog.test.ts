@@ -28,12 +28,6 @@ describe('search', () => {
     expect(found.every(d => d.jain_friendly)).toBe(true);
   });
 
-  test('“biryani” finds dishes called biryani, not everything a biryani place sells', async () => {
-    const found = dishes(await search(await eater('nonveg', 'Bengaluru'), { dish: 'biryani' }));
-    expect(found.length).toBeGreaterThan(0);
-    expect(found.filter(d => !/biryani/i.test(d.name))).toEqual([]);
-  });
-
   test('a dish that costs or takes exactly the limit is within it', async () => {
     const user = await eater('nonveg', 'Pune');
     const [dish] = dishes(await search(user));

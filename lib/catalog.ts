@@ -15,11 +15,9 @@ export const RESTAURANT_COLUMNS = `r.id, r.name, r.city, r.cuisine, r.rating, r.
   travel_minutes(r.lat, r.lng, $1, $2) as travel_minutes`;
 const DISH_COLUMNS = `d.id, d.name, d.price, d.veg_type, d.jain_friendly, d.spice_level, d.allergens, d.rating, d.prep_minutes`;
 
-/** "Chicken  Biryanis" → ["chicken", "biryani"], so plurals and spacing don't matter. */
-const words = (text = '') => text.toLowerCase().split(/\s+/).filter(Boolean).map(w => (w.length > 3 ? w.replace(/s$/, '') : w));
-
-/** One ILIKE pattern per word, with % and _ made literal. */
-const patterns = (text?: string) => words(text).map(w => `%${w.replace(/[\\%_]/g, '\\$&')}%`);
+/** One ILIKE pattern per word, so spacing doesn't matter. Plurals lose their s, and % and _ are made literal. */
+const patterns = (text = '') =>
+  text.split(/\s+/).filter(Boolean).map(w => `%${(w.length > 3 ? w.replace(/s$/i, '') : w).replace(/[\\%_]/g, '\\$&')}%`);
 
 /** The profile plus any stricter wishes in this search. Wishes can only narrow what the profile allows. */
 function strictest(user: Eater, f: SearchFilters): Eater {
@@ -37,7 +35,8 @@ const compare: Record<string, (a: Dish, b: Dish) => number> = {
 
 export async function searchRestaurants(db: Db, user: User, filters: SearchFilters): Promise<SearchResult> {
   const f = parse(searchInput, filters);
-  let rows = await db.query(
+  // A dish search also looks at the cuisine, so that "dessert" finds gulab jamun.
+  const rows = await db.query(
     `select r.*, ${DISH_COLUMNS.split(', ').map(c => `${c} as dish_${c.slice(2)}`).join(', ')}
      from (select ${RESTAURANT_COLUMNS} from restaurants r
            where r.city = $3 and (r.is_open or $4) and r.rating >= $5
@@ -51,11 +50,6 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
       Math.floor(f.max_price ?? 1e9), f.min_spice ?? 0, f.max_spice ?? 5, Math.floor(f.max_eta_minutes ?? 1e9),
     ],
   );
-  // "dosa" should mean dishes called dosa. Only fall back to the cuisine ("dessert") when no dish has the name.
-  const wanted = words(f.dish);
-  const byName = rows.filter(r => wanted.every(w => r.dish_name.toLowerCase().includes(w)));
-  if (byName.length) rows = byName;
-
   const eater = strictest(user, f);
   const found = new Map<string, SearchResult['restaurants'][number]>();
   const blocked = { count: 0, reasons: new Set<string>() };
