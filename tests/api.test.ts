@@ -1,9 +1,24 @@
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createUser, issueToken } from '@/lib/auth';
 import type { Db } from '@/lib/db';
+import { parseProfile } from '@/lib/profile';
+import { MockLanguageModelV4, simulateReadableStream } from 'ai/test';
 import { createTestDb } from './helpers';
 
 let db: Db;
 vi.mock('@/lib/db', async original => ({ ...(await original<object>()), getDb: () => db }));
+const model = new MockLanguageModelV4({
+  doStream: async () => ({
+    stream: simulateReadableStream({
+      chunks: [
+        { type: 'stream-start', warnings: [] },
+        { type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta: 'Hello from Genie' }, { type: 'text-end', id: 't' },
+        { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } } } as any,
+      ],
+    }),
+  }),
+});
+vi.mock('@/lib/genie/model', async original => ({ ...(await original<object>()), genieModel: () => model }));
 beforeAll(async () => {
   db = await createTestDb();
 });
@@ -19,6 +34,7 @@ const routes = {
   '/api/restaurants': () => import('@/app/api/restaurants/route'),
   '/api/restaurants/[id]/menu': () => import('@/app/api/restaurants/[id]/menu/route'),
   '/api/cart': () => import('@/app/api/cart/route'),
+  '/api/chat': () => import('@/app/api/chat/route'),
   '/api/orders': () => import('@/app/api/orders/route'),
   '/api/orders/preview': () => import('@/app/api/orders/preview/route'),
   '/api/orders/[id]': () => import('@/app/api/orders/[id]/route'),
@@ -49,7 +65,9 @@ const account = () => ({
 });
 const cookieOf = (setCookie: string | null) => setCookie!.split(';')[0];
 beforeEach(async () => {
-  cookie = cookieOf((await call('POST', '/api/auth/signup', { body: account() })).setCookie);
+  // Straight to a session: hashing a password for every test would make the file slow.
+  const user = await createUser(db, { kind: 'demo', name: 'Asha', profile: parseProfile(account().profile) });
+  cookie = `twiggy_session=${(await issueToken(db, user.id, 'session')).token}`;
 });
 
 describe('sign-in', () => {
@@ -84,6 +102,7 @@ describe('sign-in', () => {
   test.each([
     ['GET', '/api/profile'], ['PUT', '/api/profile'], ['GET', '/api/tokens'], ['POST', '/api/tokens'], ['DELETE', '/api/tokens/[id]'],
     ['GET', '/api/restaurants'], ['GET', '/api/restaurants/[id]/menu'], ['GET', '/api/cart'], ['POST', '/api/cart'], ['DELETE', '/api/cart'],
+    ['GET', '/api/chat'], ['POST', '/api/chat'], ['DELETE', '/api/chat'],
     ['GET', '/api/orders'], ['POST', '/api/orders'], ['POST', '/api/orders/preview'], ['GET', '/api/orders/[id]'], ['POST', '/api/orders/[id]/cancel'],
   ])('%s %s needs a login', async (method, path) => {
     const r = await call(method, path, { id: 'x', body: method === 'GET' ? undefined : {} });
@@ -181,5 +200,31 @@ describe('ordering', () => {
   test('a body that isn’t JSON is a 400, not a crash', async () => {
     expect((await call('POST', '/api/cart', { cookie, raw: '{oops' })).status).toBe(400);
     expect((await call('POST', '/api/cart', { cookie, raw: 'null' })).status).toBe(400);
+  });
+});
+
+describe('chat', () => {
+  const messages = async () => (await call('GET', '/api/chat', { cookie })).body;
+
+  test('streams a reply, remembers it, and can start over', async () => {
+    expect(await messages()).toEqual([]);
+    const { POST } = await import('@/app/api/chat/route');
+    const res = await POST(new Request('https://twiggy.test/api/chat', { method: 'POST', headers: { cookie }, body: JSON.stringify({ text: 'hi' }) }), { params: Promise.resolve({}) });
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    expect(await res.text()).toContain('Hello from Genie');
+    expect((await messages()).map((m: any) => m.role)).toEqual(['user', 'assistant']);
+    await call('DELETE', '/api/chat', { cookie });
+    expect(await messages()).toEqual([]);
+  });
+
+  test('is saved even if the browser goes away in the middle', async () => {
+    const { POST } = await import('@/app/api/chat/route');
+    const res = await POST(new Request('https://twiggy.test/api/chat', { method: 'POST', headers: { cookie }, body: JSON.stringify({ text: 'hi' }) }), { params: Promise.resolve({}) });
+    await res.body!.cancel();
+    await vi.waitFor(async () => expect(await messages()).toHaveLength(2));
+  });
+
+  test('refuses an empty message', async () => {
+    expect((await call('POST', '/api/chat', { cookie, body: { text: ' ' } })).status).toBe(400);
   });
 });
