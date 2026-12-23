@@ -22,6 +22,15 @@ type Result = Awaited<ReturnType<typeof search>>;
 const dishes = (r: Result) => r.restaurants.flatMap(x => x.matching_dishes);
 
 describe('search', () => {
+  test('a dish that costs or takes exactly the limit is within it', async () => {
+    const user = await eater('nonveg', 'Pune');
+    const [dish] = dishes(await search(user));
+    expect(dishes(await search(user, { max_price: dish.price })).map(d => d.id)).toContain(dish.id);
+    expect(dishes(await search(user, { max_price: dish.price - 1 })).map(d => d.id)).not.toContain(dish.id);
+    expect(dishes(await search(user, { max_eta_minutes: dish.eta_minutes })).map(d => d.id)).toContain(dish.id);
+    expect(dishes(await search(user, { max_eta_minutes: dish.eta_minutes - 1 })).map(d => d.id)).not.toContain(dish.id);
+  });
+
   test('only shows open restaurants in the user’s own city', async () => {
     const r = await search(await eater('nonveg', 'Pune'));
     const expected = restaurants.filter((x: any) => x.city === 'Pune' && x.is_open).map((x: any) => x.id).sort();
