@@ -89,3 +89,91 @@ export const menuOutput = z.object({
 });
 export type Menu = z.output<typeof menuOutput>;
 export type Dish = z.output<typeof dish>;
+
+// ---------------------------------------------------------------- add_to_cart, view_cart
+
+export const MAX_PER_DISH = 50;
+
+export const addInput = z
+  .object({
+    dish_id: z.string().max(20).describe('e.g. D0001'),
+    quantity: z.number().int().min(0).max(MAX_PER_DISH).default(1),
+    mode: z.enum(['add', 'set']).default('add')
+      .describe('"add" puts this many more in the cart; "set" makes this the exact quantity, and 0 removes the dish'),
+    replace_cart: z.boolean().default(false)
+      .describe('Empty the cart first. Needed to switch restaurant; only when the user wants that'),
+  })
+  .refine(i => i.mode === 'set' || i.quantity > 0, { path: ['quantity'], message: 'Add at least 1, or use mode "set" with 0 to remove' });
+export type AddInput = z.input<typeof addInput>;
+
+export const cartOutput = z.object({
+  restaurant: restaurant.nullable(),
+  items: z.array(
+    z.object({
+      dish_id: z.string(),
+      name: z.string(),
+      quantity: z.number().int(),
+      price: z.number().int(),
+      line_total: z.number().int(),
+      veg_type: z.enum(['veg', 'egg', 'nonveg']),
+      spice_level: z.number().int(),
+      allergens: z.array(z.string()),
+      added_by: z.array(z.string()).describe('Friends who added this through a group link'),
+    }),
+  ),
+  total: z.number().int().describe('Rupees. The sum of the items; there are no other charges'),
+  eta_minutes: z.number().int().nullable(),
+  budget: z.number().int().nullable(),
+  over_budget: z.boolean(),
+  warnings: z.array(z.string()).describe('Tell the user about each of these'),
+});
+export type Cart = z.output<typeof cartOutput>;
+
+// ---------------------------------------------------------------- preview_order, place_order
+
+export const ACKNOWLEDGEMENTS = ['over_budget', 'high_value'] as const;
+export type Acknowledgement = (typeof ACKNOWLEDGEMENTS)[number];
+
+export const previewInput = z.object({
+  max_total: z.number().positive().optional().describe('The most the user said they want to spend on this order, if they said so'),
+});
+
+export const previewOutput = cartOutput.extend({
+  confirmation_id: z.string().describe('Pass to place_order after the user says yes to this exact preview'),
+  expires_at: z.string(),
+  address: z.string().describe('Delivery address, from the profile'),
+  required_acknowledgements: z.array(z.enum(ACKNOWLEDGEMENTS))
+    .describe('Extra things the user must agree to before place_order will work'),
+});
+export type Preview = z.output<typeof previewOutput>;
+
+export const placeInput = z.object({
+  confirmation_id: z.string().max(100).describe('From preview_order'),
+  acknowledge: z.array(z.enum(ACKNOWLEDGEMENTS)).default([])
+    .describe('Entries from required_acknowledgements that the user has explicitly agreed to. Ask them first'),
+});
+export type PlaceInput = z.input<typeof placeInput>;
+
+// ---------------------------------------------------------------- track_order, cancel_order
+
+export const STAGES = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const;
+
+export const trackInput = z.object({
+  order_id: z.string().max(40).optional().describe('Leave out for the latest order'),
+});
+export const cancelInput = z.object({ order_id: z.string().max(40) });
+
+export const orderOutput = z.object({
+  order_id: z.string(),
+  status: z.enum([...STAGES, 'CANCELLED']),
+  restaurant: z.object({ id: z.string(), name: z.string() }),
+  items: z.array(z.object({ dish_id: z.string(), name: z.string(), quantity: z.number().int(), price: z.number().int(), added_by: z.array(z.string()) })),
+  total: z.number().int(),
+  address: z.string(),
+  eta_minutes: z.number().int().describe('Promised delivery time when ordered'),
+  arrives_in_minutes: z.number().int().nullable().describe('Minutes left, or null if cancelled'),
+  can_cancel: z.boolean().describe('True until the order is out for delivery'),
+  placed_at: z.string(),
+  timeline: z.array(z.object({ status: z.enum(STAGES), at: z.string(), done: z.boolean() })),
+});
+export type Order = z.output<typeof orderOutput>;
