@@ -1,7 +1,8 @@
 import { beforeAll, expect, test } from 'vitest';
 import type { Db } from '@/lib/db';
 import { migrate } from '@/scripts/migrate';
-import { seed } from '@/scripts/seed';
+import { login } from '@/lib/auth';
+import { seed, seedTestLogins, TEST_LOGINS } from '@/scripts/seed';
 import { createTestDb } from './helpers';
 
 let db: Db;
@@ -42,4 +43,13 @@ test('travel time is distance with a 1.3 road factor at 25 km/h, rounded up', as
   // One degree of latitude is 111.19 km on a 6371 km sphere: 111.19 * 1.3 / 25 * 60 = 346.9 minutes.
   const [row] = await db.query<{ m: number }>(`select travel_minutes(12, 77, 13, 77) as m`);
   expect(row.m).toBe(347);
+});
+
+test('the test logins work, and seeding them again puts their profiles back', async () => {
+  await seedTestLogins(db);
+  await db.query(`update users set diet = 'nonveg', allergens = '{}' where email = $1`, [TEST_LOGINS[0].email]);
+  await seedTestLogins(db);
+  for (const { email, password, profile } of TEST_LOGINS) {
+    expect(await login(db, { email, password })).toMatchObject({ email, diet: profile.diet, allergens: profile.allergens, city: profile.city });
+  }
 });
