@@ -104,6 +104,7 @@ export const addInput = z
       .describe('Empty the cart first. Needed to switch restaurant; only when the user wants that'),
   })
   .refine(i => i.mode === 'set' || i.quantity > 0, { path: ['quantity'], message: 'Add at least 1, or use mode "set" with 0 to remove' });
+export const emptyInput = z.object({});
 export type AddInput = z.input<typeof addInput>;
 
 export const cartOutput = z.object({
