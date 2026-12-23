@@ -1,0 +1,52 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-leaf: #0b5d3b;
+  --color-leaf-deep: #084a2f;
+  --color-steel: #e9efec;
+  --color-steel-line: #c5d1cb;
+  --color-turmeric: #f7b90f;
+  --color-turmeric-soft: #fdeebd;
+  --color-ink: #14241c;
+  --color-ink-soft: #4b5c53;
+  --color-chilli: #b3261e;
+  --font-display: var(--font-baloo), system-ui, sans-serif;
+  --font-body: var(--font-mukta), system-ui, sans-serif;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { @apply bg-steel font-body text-ink antialiased; font-size: 1.0625rem; line-height: 1.5; }
+  h1, h2, h3 { @apply font-display font-bold; line-height: 1.15; text-wrap: balance; }
+  :focus-visible { outline: 3px solid var(--color-turmeric); outline-offset: 2px; }
+  main :focus-visible { outline-color: var(--color-leaf); }
+  button:not(:disabled), summary, select { cursor: pointer; }
+}
+
+@layer components {
+  .btn-main, .btn-quiet { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 font-semibold transition-colors disabled:opacity-50; }
+  .btn-main { @apply bg-turmeric text-ink hover:bg-[#ffca3a]; }
+  .btn-quiet { @apply border border-steel-line bg-white text-ink hover:border-leaf; }
+  .btn-text { @apply inline-flex min-h-11 items-center font-semibold text-leaf underline underline-offset-4 hover:text-ink; }
+  .field { @apply min-h-11 w-full rounded-lg border border-steel-line bg-white px-3 text-ink placeholder:text-ink-soft/80; }
+  .label { @apply mb-1 block font-semibold; }
+  .problem { @apply rounded-lg border-l-4 border-chilli bg-white px-3 py-2 text-chilli; }
+
+  /* The restaurant bill: a paper slip torn off at the bottom. The one loud thing in the app. */
+  .bill {
+    @apply bg-white px-5 pt-5 pb-8 text-ink;
+    --tooth: 7px;
+    mask:
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--tooth)) var(--tooth) repeat-x,
+      linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth)) no-repeat;
+  }
+  .bill-rule { @apply border-t border-dashed border-ink-soft/50; }
+}
+
+@keyframes unroll { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+.unroll { animation: unroll 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes blink { 50% { opacity: 0.25; } }
+.blink { animation: blink 1.2s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
+}
