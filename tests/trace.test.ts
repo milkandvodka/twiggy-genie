@@ -1,0 +1,31 @@
+import { expect, test } from 'vitest';
+import { describeTool } from '@/lib/trace';
+
+const ok = (structuredContent: unknown) => ({ structuredContent });
+const failed = (message: string) => ({ isError: true, content: [{ type: 'text', text: JSON.stringify({ error: { code: 'X', message } }) }] });
+
+test.each([
+  ['search_restaurants', { dish: 'dosa', max_price: 300, min_spice: 3, max_eta_minutes: 30 }, undefined, 'Looking for dosa, spicy, under ₹300, within 30 min'],
+  ['search_restaurants', { dish: 'dosa' }, ok({ total_restaurants: 11 }), 'Looked for dosa. 11 places match'],
+  ['search_restaurants', { cuisine: 'Chinese' }, ok({ total_restaurants: 1 }), 'Looked for Chinese. 1 place matches'],
+  ['search_restaurants', {}, ok({ total_restaurants: 0 }), 'Looked for anything nearby. Nothing matches'],
+  ['get_menu', { restaurant_id: 'R001' }, ok({ restaurant: { name: 'Chaat Hub 1' }, dishes: [{ allowed: true }, { allowed: false }] }), 'Read the menu of Chaat Hub 1. 1 of 2 dishes suit you'],
+  ['add_to_cart', { dish_id: 'D1', quantity: 2, mode: 'set' }, ok({ items: [{ dish_id: 'D1', name: 'Masala Dosa', quantity: 2 }] }), 'Put 2 × Masala Dosa in the cart'],
+  ['add_to_cart', { dish_id: 'D1', quantity: 0, mode: 'set' }, ok({ items: [] }), 'Took a dish out of the cart'],
+  ['add_to_cart', { dish_id: 'D3' }, failed('Rava Upma contains tree nut.'), 'Not allowed: Rava Upma contains tree nut.'],
+  ['view_cart', {}, ok({ items: [{}] }), 'Checked the cart'],
+  ['preview_order', {}, ok({ total: 2058 }), 'Prepared the preview, ₹2,058'],
+  ['place_order', { confirmation_id: 'c' }, undefined, 'Placing the order'],
+  ['place_order', { confirmation_id: 'c' }, ok({ order_id: 'ORD-1' }), 'Placed order ORD-1'],
+  ['track_order', {}, ok({ status: 'OUT_FOR_DELIVERY' }), 'Checked the order: out for delivery'],
+  ['cancel_order', { order_id: 'ORD-1' }, ok({ order_id: 'ORD-1' }), 'Cancelled order ORD-1'],
+  ['something_new', {}, ok({}), 'something new'],
+])('%s %j', (name, input, output, expected) => expect(describeTool(name, input, output)).toBe(expected));
+
+test('survives a half-streamed or malformed call', () => {
+  for (const name of ['search_restaurants', 'get_menu', 'add_to_cart', 'preview_order', 'track_order']) {
+    for (const [i, o] of [[undefined, undefined], [null, {}], [{}, { structuredContent: null }], [{}, { isError: true }]] as const) {
+      expect(typeof describeTool(name, i, o)).toBe('string');
+    }
+  }
+});
