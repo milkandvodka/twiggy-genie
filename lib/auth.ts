@@ -103,6 +103,27 @@ export async function createUser(db: Db, { kind, name, profile: p, email, passwo
   });
 }
 
+const nameSchema = z.object({ name: z.string().trim().min(1).max(60).optional() });
+
+/** Changes only the fields given. Moving city drops the old address and position unless new ones come with it. */
+export async function updateProfile(db: Db, user: User, input: unknown): Promise<User> {
+  const changes = parse(z.record(z.string(), z.unknown()), input);
+  const { name } = parse(nameSchema, changes);
+  const { address, lat, lng, ...rest } = user;
+  const sameCity = changes.city === undefined || parseProfile({ ...rest, city: changes.city }).city === user.city;
+  const p = parseProfile({ ...rest, ...(sameCity ? { address, lat, lng } : {}), ...changes });
+  return db.tx(async tx => {
+    const [updated] = await tx.query<User>(
+      `update users set name = $2, diet = $3, allergens = $4, city = $5, address = $6, lat = $7, lng = $8, budget = $9
+       where id = $1 returning ${USER_COLUMNS}`,
+      [user.id, name ?? user.name, p.diet, p.allergens, p.city, p.address, p.lat, p.lng, p.budget],
+    );
+    // A preview was made for the old profile, so it must not be usable with the new one.
+    await tx.query('update carts set version = version + 1 where user_id = $1', [user.id]);
+    return updated;
+  });
+}
+
 /** For POST /api/eval/token: a brand-new user with the given profile, and a bearer token for it. */
 export async function createEvalUser(db: Db, profileInput: unknown): Promise<{ token: string; user: User }> {
   const user = await createUser(db, { kind: 'eval', name: 'Eval user', profile: parseProfile(profileInput) });
