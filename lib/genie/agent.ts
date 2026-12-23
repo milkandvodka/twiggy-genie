@@ -15,7 +15,7 @@ import { AppError, type ErrorCode } from '../errors';
 import { buildServer } from '../mcp';
 import { parse } from '../profile';
 import type { Acknowledgement, Order, Preview } from '../schemas';
-import { isPlainYes, speaksHinglish } from './confirm';
+import { isPlainYes, languageOf, type Language } from './confirm';
 import { loadHistory, saveMessage } from './history';
 import { genieModel, GENIE_OPTIONS } from './model';
 import { buildInstructions } from './prompt';
@@ -133,9 +133,9 @@ interface Usage {
 
 /** One reply in progress. */
 class Turn {
-  private readonly hinglish: boolean;
+  private readonly language: Language;
   constructor(private readonly o: { db: Db; user: User; text: string; writer: (chunk: UIMessageChunk) => void; client: Client; model?: LanguageModel }) {
-    this.hinglish = speaksHinglish(o.text);
+    this.language = languageOf(o.text);
   }
 
   private say(text: string): void {
@@ -161,10 +161,10 @@ class Turn {
     const result = await this.call('place_order', { ...pending });
     const error = errorOf(result);
     if (!error) {
-      this.say(placedText(result.structuredContent as Order, this.hinglish));
+      this.say(placedText(result.structuredContent as Order, this.language));
     } else if (error.code === 'ACKNOWLEDGEMENT_REQUIRED') {
       const [{ total }] = await this.o.db.query<{ total: number }>('select total from confirmations where id = $1', [pending.confirmation_id]);
-      this.say(secondAskText(total, this.hinglish));
+      this.say(secondAskText(total, this.language));
     } else if (error.code === 'CONFIRMATION_USED') {
       this.say(`That order is already placed (${error.order_id}), so I haven’t ordered it again.`);
     } else if (STALE[error.code]) {
@@ -179,7 +179,7 @@ class Turn {
   private async preview(): Promise<void> {
     const result = await this.call('preview_order', {});
     const error = errorOf(result);
-    this.say(error ? `This can’t be ordered as it is. ${error.message}` : previewText(result.structuredContent as Preview, this.hinglish));
+    this.say(error ? `This can’t be ordered as it is. ${error.message}` : previewText(result.structuredContent as Preview, this.language));
   }
 
   /** Lets the model work on the request, then makes sure that a changed cart always ends in an up-to-date preview. */
@@ -215,7 +215,7 @@ class Turn {
     const preview = shown && ((shown.output as ToolResult).structuredContent as Preview);
     if (failed) this.say(MODEL_DOWN);
     if (preview && (await this.isCurrent(preview.confirmation_id))) {
-      this.say(previewText(preview, this.hinglish));
+      this.say(previewText(preview, this.language));
     } else if ((await this.cartVersion()) !== versionBefore && (await this.cartHasItems())) {
       await this.preview();
     } else if (!failed && !steps.some(s => s.text.trim())) {

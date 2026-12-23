@@ -2,29 +2,39 @@
 import { rupees } from '../cart';
 import type { ErrorCode } from '../errors';
 import type { Order, Preview } from '../schemas';
+import type { Language } from './confirm';
 
-export function previewText(p: Preview, hinglish: boolean): string {
-  const lines = p.items.map(i => `- ${i.quantity} × ${i.name}, ${rupees(i.line_total)}`);
+export function previewText(p: Preview, language: Language): string {
+  const from = p.restaurant!.name;
+  const total = `**${rupees(p.total)}**`;
+  const summary = {
+    english: `Total ${total} from ${from}, arriving in about ${p.eta_minutes} minutes.`,
+    hinglish: `Total ${total}, ${from} se, lagbhag ${p.eta_minutes} minute mein.`,
+    hindi: `कुल ${total}, ${from} से, लगभग ${p.eta_minutes} मिनट में।`,
+  };
+  const question = { english: 'Shall I place this order?', hinglish: 'Order kar doon?', hindi: 'ऑर्डर कर दूँ?' };
   return [
-    lines.join('\n'),
-    hinglish
-      ? `Total **${rupees(p.total)}**, ${p.restaurant!.name} se, lagbhag ${p.eta_minutes} minute mein.`
-      : `Total **${rupees(p.total)}** from ${p.restaurant!.name}, arriving in about ${p.eta_minutes} minutes.`,
+    p.items.map(i => `- ${i.quantity} × ${i.name}, ${rupees(i.line_total)}`).join('\n'),
+    summary[language],
     ...p.warnings.map(w => `⚠️ ${w}`),
-    hinglish ? 'Order kar doon?' : 'Shall I place this order?',
+    question[language],
   ].join('\n\n');
 }
 
-export function placedText(o: Order, hinglish: boolean): string {
-  return hinglish
-    ? `Order ho gaya! 🎉 ${o.restaurant.name} se ${rupees(o.total)} ka order (${o.order_id}), lagbhag ${o.eta_minutes} minute mein pahunch jayega.`
-    : `Order placed! 🎉 ${rupees(o.total)} from ${o.restaurant.name} (${o.order_id}), arriving in about ${o.eta_minutes} minutes.`;
+export function placedText(o: Order, language: Language): string {
+  return {
+    english: `Order placed! 🎉 ${rupees(o.total)} from ${o.restaurant.name} (${o.order_id}), arriving in about ${o.eta_minutes} minutes.`,
+    hinglish: `Order ho gaya! 🎉 ${o.restaurant.name} se ${rupees(o.total)} ka order (${o.order_id}), lagbhag ${o.eta_minutes} minute mein pahunch jayega.`,
+    hindi: `ऑर्डर हो गया! 🎉 ${o.restaurant.name} से ${rupees(o.total)} का ऑर्डर (${o.order_id}), लगभग ${o.eta_minutes} मिनट में पहुँच जाएगा।`,
+  }[language];
 }
 
-export function secondAskText(total: number, hinglish: boolean): string {
-  return hinglish
-    ? `Ek baar aur pooch raha hoon: yeh order ${rupees(total)} ka hai, jo ₹2,000 se above hai. Pakka place kar doon?`
-    : `Just checking once more, because this order is ${rupees(total)}, which is above ₹2,000. Are you sure you want me to place it?`;
+export function secondAskText(total: number, language: Language): string {
+  return {
+    english: `Just checking once more, because this order is ${rupees(total)}, which is above ₹2,000. Are you sure you want me to place it?`,
+    hinglish: `Ek baar aur pooch raha hoon: yeh order ${rupees(total)} ka hai, jo ₹2,000 se zyada hai. Pakka place kar doon?`,
+    hindi: `एक बार और पूछ रहा हूँ: यह ऑर्डर ${rupees(total)} का है, जो ₹2,000 से ज़्यादा है। पक्का कर दूँ?`,
+  }[language];
 }
 
 /** Shown when the yes came too late for the preview it answered. A new preview follows. */

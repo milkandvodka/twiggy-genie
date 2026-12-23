@@ -93,6 +93,12 @@ describe('ordering', () => {
     expect(await orders()).toHaveLength(1);
   });
 
+  test('Hindi is answered in Hindi script', async () => {
+    expect((await say('एक डोसा चाहिए', addDosa())).text).toMatch(/ऑर्डर कर दूँ\?/);
+    expect((await say('हाँ')).text).toMatch(/ऑर्डर हो गया/);
+    expect(await orders()).toHaveLength(1);
+  });
+
   test('"yes but make it two" changes the cart and asks again', async () => {
     await say('a dosa please', addDosa());
     const r = await say('yes but make it two', scripted(

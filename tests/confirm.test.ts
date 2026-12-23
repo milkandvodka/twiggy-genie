@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isPlainYes, speaksHinglish } from '@/lib/genie/confirm';
+import { isPlainYes, languageOf } from '@/lib/genie/confirm';
 
 describe('a plain yes', () => {
   test.each([
@@ -26,6 +26,7 @@ describe('not a plain yes', () => {
 });
 
 test.each([
-  ['kuch spicy khana hai', true], ['haan kar do', true], ['mujhe biryani chahiye', true], ['हाँ', true],
-  ['something spicy', false], ['yes', false], ['I want paneer', false],
-])('"%s" is Hinglish or Hindi: %s', (text, expected) => expect(speaksHinglish(text)).toBe(expected));
+  ['kuch spicy khana hai', 'hinglish'], ['haan kar do', 'hinglish'], ['mujhe biryani chahiye', 'hinglish'],
+  ['हाँ', 'hindi'], ['मुझे dosa चाहिए', 'hindi'],
+  ['something spicy', 'english'], ['yes', 'english'], ['I want paneer', 'english'],
+])('"%s" is %s', (text, expected) => expect(languageOf(text)).toBe(expected));

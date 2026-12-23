@@ -31,8 +31,11 @@ export function isPlainYes(text: string): boolean {
   return words.some(w => AGREE.has(w)) && words.every(w => AGREE.has(w) || FILLER.has(w));
 }
 
+export type Language = 'english' | 'hinglish' | 'hindi';
+
 /** Rough check used only to pick the language of our own fixed replies. */
-export function speaksHinglish(text: string): boolean {
-  return /[\u0900-\u097F]/.test(text)
-    || /\b(haan|haa|hai|kar|karo|kuch|mujhe|chahiye|khana|mangwa|theek|thik|nahi|bhai|yaar|acha|accha|bilkul|chalega|ji)\b/i.test(text);
+export function languageOf(text: string): Language {
+  if (/[\u0900-\u097F]/.test(text)) return 'hindi';
+  const hinglish = /\b(haan|haa|hai|kar|karo|kuch|mujhe|chahiye|khana|mangwa|theek|thik|nahi|bhai|yaar|acha|accha|bilkul|chalega|ji)\b/i;
+  return hinglish.test(text) ? 'hinglish' : 'english';
 }
