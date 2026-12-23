@@ -34,7 +34,7 @@ export async function handleMcp(db: Db, request: Request): Promise<Response> {
       response.headers.set('WWW-Authenticate', 'Bearer error="invalid_token"');
     } else {
       const { user } = identity;
-      response = await createMcpHandler(() => buildServer(db, user), { responseMode: 'json' }).fetch(request);
+      response = await createMcpHandler(() => buildServer(db, user)).fetch(request);
     }
   } catch (error) {
     response = errorResponse(error);
