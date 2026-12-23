@@ -3,7 +3,7 @@ import { createEvalUser, updateProfile, type User } from '@/lib/auth';
 import { addToCart, viewCart } from '@/lib/cart';
 import type { Db } from '@/lib/db';
 import { activeGroupLink, addToGroup, createGroupLink, endGroupLink, viewGroup } from '@/lib/group';
-import { cancelOrder, placeOrder, previewOrder } from '@/lib/orders';
+import { cancelOrder, placeOrder, previewOrder, usualDishes } from '@/lib/orders';
 import { orderEvents } from '@/lib/order-events';
 import { currentWeather, ideas, suggestions } from '@/lib/suggestions';
 import { createTestDb } from './helpers';
@@ -176,6 +176,15 @@ describe('suggestions', () => {
       expect(s.length).toBeGreaterThanOrEqual(2);
       expect(s.length).toBeLessThanOrEqual(4);
     }
+  });
+
+  test('a friend’s dish in a group order doesn’t become the host’s usual', async () => {
+    await addToCart(db, host, { dish_id: 'D0001' });
+    const { code } = await createGroupLink(db, host);
+    const theirs = (await viewGroup(db, code)).menu.find(d => d.id !== 'D0001')!;
+    await addToGroup(db, code, { dish_id: theirs.id, name: 'Rohan', quantity: 2 });
+    await placeOrder(db, host, await previewOrder(db, host));
+    expect((await usualDishes(db, host)).map(d => d.dish_id)).toEqual(['D0001']);
   });
 
   test('start with the usual, once there is one', async () => {

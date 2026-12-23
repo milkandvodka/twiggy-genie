@@ -185,12 +185,12 @@ export async function cancelOrder(db: Db, user: User, orderId: string): Promise<
   return order;
 }
 
-/** What this user orders most, for "my usual". */
+/** What this user orders most, for "my usual". Dishes that friends added to a group order are theirs, not the user's. */
 export async function usualDishes(db: Db, user: User) {
   return db.query<{ dish_id: string; name: string; restaurant_name: string; times: number }>(
     `select i.dish_id, i.name, r.name as restaurant_name, count(*)::int as times
      from orders o join order_items i on i.order_id = o.id join restaurants r on r.id = o.restaurant_id
-     where o.user_id = $1 and o.cancelled_at is null and r.city = $2
+     where o.user_id = $1 and o.cancelled_at is null and r.city = $2 and i.added_by = '{}'
      group by i.dish_id, i.name, r.name order by times desc, max(o.placed_at) desc limit 5`, [user.id, user.city],
   );
 }
