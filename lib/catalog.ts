@@ -75,11 +75,17 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
   const cuisines = await db.query<{ cuisine: string }>(
     'select distinct cuisine from restaurants where city = $1 and is_open order by cuisine', [user.city],
   );
+  const closed = f.restaurant_name
+    ? await db.query<{ name: string }>(
+      'select name from restaurants where city = $1 and not is_open and name ilike all($2::text[]) order by name', [user.city, patterns(f.restaurant_name)],
+    )
+    : [];
   return {
     city: user.city,
     total_restaurants: restaurants.length,
     restaurants: restaurants.slice(0, f.limit),
     blocked_matches: { count: blocked.count, reasons: [...blocked.reasons].sort() },
+    closed_restaurants: closed.map(r => r.name),
     available_cuisines: cuisines.map(c => c.cuisine),
     unverifiable_allergens: untrackedAllergens(eater.allergens),
   };

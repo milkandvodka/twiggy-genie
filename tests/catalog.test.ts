@@ -22,6 +22,15 @@ type Result = Awaited<ReturnType<typeof search>>;
 const dishes = (r: Result) => r.restaurants.flatMap(x => x.matching_dishes);
 
 describe('search', () => {
+  test('a restaurant asked for by name but closed is reported as closed, not as missing', async () => {
+    const user = await eater('nonveg', 'Bengaluru');
+    const closed = await search(user, { restaurant_name: 'spice junction' });
+    expect(closed.restaurants).toEqual([]);
+    expect(closed.closed_restaurants).toEqual(['Spice Junction 13']);
+    expect((await search(user, { restaurant_name: 'Spice House 7' })).closed_restaurants).toEqual([]);
+    expect((await search(user)).closed_restaurants).toEqual([]);
+  });
+
   test('asking for vegetarian food never loosens a Jain profile', async () => {
     const found = dishes(await search(await eater('jain', 'Bengaluru'), { veg_only: true }));
     expect(found.length).toBeGreaterThan(0);

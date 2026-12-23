@@ -65,6 +65,7 @@ export const searchOutput = z.object({
   blocked_matches: z
     .object({ count: z.number().int(), reasons: z.array(z.string()) })
     .describe('Dishes that matched but were left out because of the diet or allergies, and why'),
+  closed_restaurants: z.array(z.string()).describe('Restaurants that match restaurant_name but are closed and can’t take orders. They exist; say that they are closed'),
   available_cuisines: z.array(z.string()).describe('Cuisines with an open restaurant in this city'),
   unverifiable_allergens: unverifiable,
 });
