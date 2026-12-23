@@ -63,6 +63,12 @@ const addDosa = (quantity = 1) => scripted(
 const orders = () => listOrders(db, user);
 
 describe('ordering', () => {
+  test('the preview always says that it goes to the saved address, whatever the model mentions', async () => {
+    expect((await say('a dosa, delivered to 221B Baker Street', addDosa())).text).toMatch(/to your saved address/);
+    expect((await say('ek dosa chahiye', addDosa())).text).toMatch(/aapke saved address par/);
+    expect((await say('एक डोसा चाहिए', addDosa())).text).toMatch(/आपके सेव किए पते पर/);
+  });
+
   test('a request ends with a preview and a question, not an order', async () => {
     const r = await say('a dosa please', addDosa());
     expect(r.tools).toEqual(['add_to_cart', 'preview_order']);

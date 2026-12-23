@@ -7,10 +7,11 @@ import type { Language } from './confirm';
 export function previewText(p: Preview, language: Language): string {
   const from = p.restaurant!.name;
   const total = `**${rupees(p.total)}**`;
+  // Always says where it goes, but not the address itself: this text is part of what the model reads next time.
   const summary = {
-    english: `Total ${total} from ${from}, arriving in about ${p.eta_minutes} minutes.`,
-    hinglish: `Total ${total}, ${from} se, lagbhag ${p.eta_minutes} minute mein.`,
-    hindi: `कुल ${total}, ${from} से, लगभग ${p.eta_minutes} मिनट में।`,
+    english: `Total ${total} from ${from} to your saved address, arriving in about ${p.eta_minutes} minutes.`,
+    hinglish: `Total ${total}, ${from} se aapke saved address par, lagbhag ${p.eta_minutes} minute mein.`,
+    hindi: `कुल ${total}, ${from} से आपके सेव किए पते पर, लगभग ${p.eta_minutes} मिनट में।`,
   };
   const question = { english: 'Shall I place this order?', hinglish: 'Order kar doon?', hindi: 'ऑर्डर कर दूँ?' };
   return [
