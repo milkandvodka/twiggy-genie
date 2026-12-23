@@ -34,6 +34,9 @@ const routes = {
   '/api/restaurants': () => import('@/app/api/restaurants/route'),
   '/api/restaurants/[id]/menu': () => import('@/app/api/restaurants/[id]/menu/route'),
   '/api/cart': () => import('@/app/api/cart/route'),
+  '/api/suggestions': () => import('@/app/api/suggestions/route'),
+  '/api/group': () => import('@/app/api/group/route'),
+  '/api/orders/[id]/events': () => import('@/app/api/orders/[id]/events/route'),
   '/api/chat': () => import('@/app/api/chat/route'),
   '/api/orders': () => import('@/app/api/orders/route'),
   '/api/orders/preview': () => import('@/app/api/orders/preview/route'),
@@ -102,6 +105,7 @@ describe('sign-in', () => {
   test.each([
     ['GET', '/api/profile'], ['PUT', '/api/profile'], ['GET', '/api/tokens'], ['POST', '/api/tokens'], ['DELETE', '/api/tokens/[id]'],
     ['GET', '/api/restaurants'], ['GET', '/api/restaurants/[id]/menu'], ['GET', '/api/cart'], ['POST', '/api/cart'], ['DELETE', '/api/cart'],
+    ['GET', '/api/suggestions'], ['POST', '/api/group'], ['DELETE', '/api/group'], ['GET', '/api/orders/[id]/events'],
     ['GET', '/api/chat'], ['POST', '/api/chat'], ['DELETE', '/api/chat'],
     ['GET', '/api/orders'], ['POST', '/api/orders'], ['POST', '/api/orders/preview'], ['GET', '/api/orders/[id]'], ['POST', '/api/orders/[id]/cancel'],
   ])('%s %s needs a login', async (method, path) => {
@@ -227,4 +231,19 @@ describe('chat', () => {
   test('refuses an empty message', async () => {
     expect((await call('POST', '/api/chat', { cookie, body: { text: ' ' } })).status).toBe(400);
   });
+});
+
+test('a friend with the link can look and add without an account; without it they can’t', async () => {
+  const route = await import('@/app/api/group/[code]/route');
+  const visit = async (code: string, body?: unknown) => {
+    const url = `https://twiggy.test/api/group/${code}`;
+    const ctx = { params: Promise.resolve({ code }) };
+    const res = await (body ? route.POST(new Request(url, { method: 'POST', body: JSON.stringify(body) }), ctx) : route.GET(new Request(url), ctx));
+    return { status: res.status, body: await res.json() };
+  };
+  await call('POST', '/api/cart', { cookie, body: { dish_id: 'D0001' } });
+  const { code } = (await call('POST', '/api/group', { cookie })).body;
+  expect((await visit(code)).body).toMatchObject({ host: 'Asha', total: 343 });
+  expect((await visit(code, { dish_id: 'D0005', name: 'Riya' })).body.total).toBe(629);
+  expect((await visit('guess')).status).toBe(404);
 });

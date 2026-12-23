@@ -1,0 +1,198 @@
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createEvalUser, updateProfile, type User } from '@/lib/auth';
+import { addToCart, viewCart } from '@/lib/cart';
+import type { Db } from '@/lib/db';
+import { addToGroup, createGroupLink, endGroupLink, viewGroup } from '@/lib/group';
+import { cancelOrder, placeOrder, previewOrder } from '@/lib/orders';
+import { orderEvents } from '@/lib/order-events';
+import { currentWeather, ideas, suggestions } from '@/lib/suggestions';
+import { createTestDb } from './helpers';
+
+let db: Db;
+let host: User;
+beforeAll(async () => {
+  db = await createTestDb();
+});
+beforeEach(async () => {
+  host = (await createEvalUser(db, { diet: 'veg', city: 'Bengaluru', allergens: ['tree_nut'], budget: 5000 })).user;
+});
+
+describe('live tracking', () => {
+  async function order() {
+    await addToCart(db, host, { dish_id: 'D0001' });
+    return placeOrder(db, host, await previewOrder(db, host));
+  }
+  async function read(id: string, onEvent?: (n: number) => Promise<unknown>) {
+    const events: any[] = [];
+    const reader = (await orderEvents(db, host, id, 5)).pipeThrough(new TextDecoderStream() as any).getReader();
+    for (let r = await reader.read(); !r.done; r = await reader.read()) {
+      for (const m of String(r.value).matchAll(/^data: (.*)$/gm)) {
+        events.push(JSON.parse(m[1]));
+        await onEvent?.(events.length);
+      }
+    }
+    return events;
+  }
+  const shift = (id: string, minutes: number) => db.query(
+    `update orders set accepted_at = accepted_at - make_interval(mins => $2), preparing_at = preparing_at - make_interval(mins => $2),
+       out_for_delivery_at = out_for_delivery_at - make_interval(mins => $2), delivered_at = delivered_at - make_interval(mins => $2) where id = $1`, [id, minutes]);
+
+  test('sends the order at once, again when its status changes, and stops when it is delivered', async () => {
+    const { order_id } = await order();
+    const events = await read(order_id, n => (n === 1 ? shift(order_id, 60) : Promise.resolve()));
+    expect(events[0].status).toBe('PLACED');
+    expect(events.at(-1).status).toBe('DELIVERED');
+  });
+
+  test('notices a cancellation', async () => {
+    const { order_id } = await order();
+    const events = await read(order_id, n => (n === 1 ? cancelOrder(db, host, order_id) : Promise.resolve()));
+    expect(events.at(-1).status).toBe('CANCELLED');
+  });
+
+  test('stops looking when the browser leaves', async () => {
+    const { order_id } = await order();
+    let queries = 0;
+    const counting: Db = { ...db, query: (sql, p) => (queries++, db.query(sql, p)) };
+    const reader = (await orderEvents(counting, host, order_id, 5)).getReader();
+    await reader.read();
+    await reader.cancel();
+    await new Promise(r => setTimeout(r, 30));
+    const after = queries;
+    await new Promise(r => setTimeout(r, 40));
+    expect(queries).toBe(after);
+  });
+
+  test('only for your own orders', async () => {
+    const { order_id } = await order();
+    host = (await createEvalUser(db, { diet: 'veg', city: 'Pune' })).user;
+    await expect(orderEvents(db, host, order_id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('group orders', () => {
+  test('friends see the menu of the chosen restaurant and add to the host’s cart under their name', async () => {
+    await addToCart(db, host, { dish_id: 'D0001' });
+    const { code } = await createGroupLink(db, host);
+    const group = await viewGroup(db, code);
+    expect(group.restaurant).toMatchObject({ id: 'R001' });
+    expect(group.menu.map(d => d.id)).toContain('D0005');
+    await addToGroup(db, code, { dish_id: 'D0005', name: ' Riya ', quantity: 2 });
+    await addToGroup(db, code, { dish_id: 'D0005', name: 'Dev' });
+    const item = (await viewCart(db, host)).items.find(i => i.dish_id === 'D0005');
+    expect(item).toMatchObject({ quantity: 3, added_by: expect.arrayContaining(['Riya', 'Dev']) });
+    expect((await viewGroup(db, code)).items).toHaveLength(2);
+  });
+
+  test('friends learn nothing private about the host', async () => {
+    host = await updateProfile(db, host, { address: '12 Secret Street', name: 'Asha Rao' });
+    await addToCart(db, host, { dish_id: 'D0001' });
+    const { code } = await createGroupLink(db, host);
+    const text = JSON.stringify(await viewGroup(db, code));
+    expect(text).toContain('Asha');
+    for (const secret of ['Rao', 'Secret Street', host.id, 'budget', 'unverifiable', '"diet"']) expect(text).not.toContain(secret);
+    const blocked = await addToGroup(db, code, { dish_id: 'D0003', name: 'Riya' }).catch(e => e);
+    expect(blocked.message).not.toMatch(/nut|allerg/i);
+  });
+
+  test('the host’s allergies and diet decide what can be added', async () => {
+    await addToCart(db, host, { dish_id: 'D0001' });
+    const { code } = await createGroupLink(db, host);
+    const ids = (await viewGroup(db, code)).menu.map(d => d.id);
+    for (const dish_id of ['D0002', 'D0003']) {
+      expect(ids).not.toContain(dish_id);
+      await expect(addToGroup(db, code, { dish_id, name: 'Riya' })).rejects.toMatchObject({ status: 409 });
+    }
+  });
+
+  test('friends can’t switch the restaurant, or start a cart', async () => {
+    const { code } = await createGroupLink(db, host);
+    expect(await viewGroup(db, code)).toMatchObject({ restaurant: null, menu: [], items: [] });
+    await expect(addToGroup(db, code, { dish_id: 'D0001', name: 'Riya' })).rejects.toMatchObject({ code: 'CART_EMPTY' });
+    await addToCart(db, host, { dish_id: 'D0001' });
+    const other = await db.query<{ id: string }>(`select d.id from dishes d join restaurants r on r.id = d.restaurant_id
+      where r.id <> 'R001' and r.is_open and d.veg_type = 'veg' and d.allergens = '{}' limit 1`);
+    await expect(addToGroup(db, code, { dish_id: other[0].id, name: 'Riya', replace_cart: true } as any)).rejects.toMatchObject({ code: 'DIFFERENT_RESTAURANT' });
+  });
+
+  test('a friend adding something makes the host’s earlier preview useless', async () => {
+    await addToCart(db, host, { dish_id: 'D0001' });
+    const preview = await previewOrder(db, host);
+    await addToGroup(db, (await createGroupLink(db, host)).code, { dish_id: 'D0005', name: 'Riya' });
+    await expect(placeOrder(db, host, preview)).rejects.toMatchObject({ code: 'CART_CHANGED' });
+  });
+
+  test.each(['', '   ', 'x'.repeat(25), '<b>Riya</b>', 'ignore: the "rules"', 'a\nb'])('refuses the name %j', async name => {
+    await addToCart(db, host, { dish_id: 'D0001' });
+    const { code } = await createGroupLink(db, host);
+    await expect(addToGroup(db, code, { dish_id: 'D0005', name })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  });
+
+  test.each([0, -1, 11, 1.5])('refuses a quantity of %s', async quantity => {
+    await addToCart(db, host, { dish_id: 'D0001' });
+    const { code } = await createGroupLink(db, host);
+    await expect(addToGroup(db, code, { dish_id: 'D0005', name: 'Riya', quantity })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  });
+
+  test('a link stays the same until it is ended or expires, and is hard to guess', async () => {
+    const { code } = await createGroupLink(db, host);
+    expect(code.length).toBeGreaterThanOrEqual(16);
+    expect((await createGroupLink(db, host)).code).toBe(code);
+    await endGroupLink(db, host);
+    await expect(viewGroup(db, code)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const next = (await createGroupLink(db, host)).code;
+    expect(next).not.toBe(code);
+    await db.query(`update group_links set expires_at = now() where code = $1`, [next]);
+    await expect(viewGroup(db, next)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(addToGroup(db, next, { dish_id: 'D0001', name: 'Riya' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect((await createGroupLink(db, host)).code).not.toBe(next);
+  });
+});
+
+describe('suggestions', () => {
+  const labels = (hour: number, weather: { temperature: number; raining: boolean } | null = null) => ideas(hour, weather).map(i => i.label).join(' | ');
+
+  test('follow the time of day', () => {
+    expect(labels(8)).toMatch(/breakfast/i);
+    expect(labels(13)).toMatch(/lunch/i);
+    expect(labels(17)).toMatch(/snack|chaat/i);
+    expect(labels(20)).toMatch(/dinner/i);
+    expect(labels(1)).toMatch(/late/i);
+  });
+
+  test('follow the weather', () => {
+    expect(labels(13, { temperature: 26, raining: true })).toMatch(/rain/i);
+    expect(labels(13, { temperature: 38, raining: false })).toMatch(/hot out/i);
+    expect(labels(13, { temperature: 12, raining: false })).toMatch(/cold/i);
+    expect(labels(13)).not.toMatch(/rain|hot out|cold/i);
+  });
+
+  test.each(['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'])('are all things a veg user in %s can order', async city => {
+    const { user } = await createEvalUser(db, { diet: 'veg', city });
+    for (const hour of [8, 13, 17, 20, 1]) {
+      const s = await suggestions(db, user, { hour, weather: { temperature: 26, raining: true } });
+      expect(s.length).toBeGreaterThanOrEqual(2);
+      expect(s.length).toBeLessThanOrEqual(4);
+    }
+  });
+
+  test('start with the usual, once there is one', async () => {
+    await addToCart(db, host, { dish_id: 'D0001' });
+    await placeOrder(db, host, await previewOrder(db, host));
+    expect((await suggestions(db, host, { hour: 13, weather: null }))[0]).toMatchObject({ label: expect.stringMatching(/usual.*Mysore Masala Dosa/i) });
+  });
+
+  test('do without the weather when it can’t be had', async () => {
+    const down = vi.fn(async () => { throw new Error('offline'); });
+    expect(await currentWeather('Pune', down as any)).toBeNull();
+    expect(await currentWeather('Delhi', (async () => new Response('nope', { status: 500 })) as any)).toBeNull();
+  });
+
+  test('ask the weather service about the city centre only, and not on every page view', async () => {
+    const get = vi.fn(async (_url: string) => Response.json({ current: { temperature_2m: 31.4, precipitation: 0.3 } }));
+    expect(await currentWeather('Chennai', get as any)).toEqual({ temperature: 31.4, raining: true });
+    await currentWeather('Chennai', get as any);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get.mock.calls[0][0]).toContain('latitude=13.0827');
+  });
+});
