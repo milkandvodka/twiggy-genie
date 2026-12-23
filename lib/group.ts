@@ -23,6 +23,14 @@ export async function createGroupLink(db: Db, host: User): Promise<{ code: strin
   return link;
 }
 
+/** The link that works right now, if there is one. */
+export async function activeGroupLink(db: Db, host: User): Promise<{ code: string; expires_at: Date } | null> {
+  const [link] = await db.query<{ code: string; expires_at: Date }>(
+    'select code, expires_at from group_links where user_id = $1 and expires_at > now()', [host.id],
+  );
+  return link ?? null;
+}
+
 export async function endGroupLink(db: Db, host: User): Promise<void> {
   await db.query('delete from group_links where user_id = $1', [host.id]);
 }

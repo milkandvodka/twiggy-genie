@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createEvalUser, updateProfile, type User } from '@/lib/auth';
 import { addToCart, viewCart } from '@/lib/cart';
 import type { Db } from '@/lib/db';
-import { addToGroup, createGroupLink, endGroupLink, viewGroup } from '@/lib/group';
+import { activeGroupLink, addToGroup, createGroupLink, endGroupLink, viewGroup } from '@/lib/group';
 import { cancelOrder, placeOrder, previewOrder } from '@/lib/orders';
 import { orderEvents } from '@/lib/order-events';
 import { currentWeather, ideas, suggestions } from '@/lib/suggestions';
@@ -135,7 +135,9 @@ describe('group orders', () => {
   });
 
   test('a link stays the same until it is ended or expires, and is hard to guess', async () => {
+    expect(await activeGroupLink(db, host)).toBeNull();
     const { code } = await createGroupLink(db, host);
+    expect((await activeGroupLink(db, host))?.code).toBe(code);
     expect(code.length).toBeGreaterThanOrEqual(16);
     expect((await createGroupLink(db, host)).code).toBe(code);
     await endGroupLink(db, host);
