@@ -43,7 +43,9 @@ let shared: Db | undefined;
 /** The app's database, created on first use so that builds don't need one. */
 export function getDb(): Db {
   if (!shared) {
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10, idleTimeoutMillis: 5_000 });
+    // "require" already means full verification in this driver, but saying so avoids a warning on every start.
+    const connectionString = process.env.DATABASE_URL?.replace('sslmode=require', 'sslmode=verify-full');
+    const pool = new pg.Pool({ connectionString, max: 10, idleTimeoutMillis: 5_000 });
     attachDatabasePool(pool);
     shared = poolDb(pool);
   }
