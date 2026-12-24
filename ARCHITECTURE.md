@@ -70,7 +70,9 @@ Code does what must never depend on a model's mood. It compares facts: this dish
 - If the reader can't be reached, nothing counts as a yes. The button under the bill still works, because it needs no reading.
 - If an unknown allergy word can't be looked up, the profile is refused with the names to use instead. It is never saved half understood.
 
-**Reading a yes carefully.** The reader first translates the message literally, then judges it, and is told that doubt means no. That order matters: in testing, "do kardo" ("make it two") was first read as "do it". `npm run evals:understanding` holds this and 34 other cases.
+**Reading a yes carefully.** The reader first translates the message literally, then judges it, and is told that doubt means no. That order matters: in testing, "do kardo" ("make it two") was first read as "do it". `npm run evals:understanding` holds this and 43 other cases.
+
+**No box to fill.** The reader's answer has no field for allergens on its own. Each limit is an entry that starts with the customer's exact words. Before that, "fish fry and crab masala" came back as a shellfish allergy, simply because there was a list waiting for allergens.
 
 **What this costs in time.** The reader answers the questions about a yes only when there is an order to agree to, and the agent asks for the cart change and its preview in one step.
 
@@ -175,5 +177,5 @@ erDiagram
 - `npm test` runs the whole suite on Postgres compiled to WebAssembly, so it needs no setup. With `TEST_DATABASE_URL` it runs the same tests on a real server, where simultaneous orders really are simultaneous. CI does both.
 - The MCP tests use the official client against the real HTTP handler, on the current and the older protocol versions.
 - The agent tests use a scripted model and a scripted reader that do exactly what a test says, including misbehaving. They show that the rules hold whatever a model answers. Whether the real one answers well is what the evals measure. The voice tests use stand-ins for both speech services.
-- `npm run evals:understanding` asks the real model what 35 messages, words and profiles mean.
+- `npm run evals:understanding` asks the real model what 44 messages, words and profiles mean.
 - `npm run mcp-check` and `npm run evals` test a running deployment. See the README.
