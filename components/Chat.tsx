@@ -97,7 +97,7 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
         <div className="mx-auto flex max-w-2xl items-center gap-2">
           <label htmlFor="message" className="sr-only">Message to Genie</label>
           <input id="message" className="field" autoComplete="off" autoFocus maxLength={2000} value={draft}
-            onChange={e => setDraft(e.target.value)} placeholder={{ idle: 'Something spicy under ₹300', listening: 'Listening. Just stop talking when you’re done', working: 'Working out what you said' }[voice.state]} />
+            onChange={e => setDraft(e.target.value)} placeholder={{ idle: 'Something spicy under ₹300', listening: 'Listening', working: 'One moment' }[voice.state]} />
           {canListen && (
             <>
               <button type="button" className="btn-quiet shrink-0 px-3" onClick={() => setLanguage(language === 'en-IN' ? 'hi-IN' : 'en-IN')}
