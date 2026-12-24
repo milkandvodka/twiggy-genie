@@ -1,60 +1,71 @@
 /** Opening ideas for the chat, by time of day, weather and past orders. Only things the user can really order. */
+import * as z from 'zod';
+import { ask } from './ask';
 import type { User } from './auth';
 import { searchRestaurants } from './catalog';
 import type { Db } from './db';
 import { usualDishes } from './orders';
 import { CITIES, type City } from './profile';
-import type { SearchFilters } from './schemas';
+import { DIET_LABEL } from './rules';
+import { searchInput } from './schemas';
 
 export interface Weather {
   temperature: number;
   raining: boolean;
 }
-interface Idea {
-  label: string;
-  /** What is sent to Genie when the user taps it. */
-  prompt: string;
-  filters: SearchFilters;
+interface Moment {
+  hour: number;
+  weather: Weather | null;
 }
 
-export function ideas(hour: number, weather: Weather | null): Idea[] {
-  const list: Idea[] = [];
-  if (weather?.raining) list.push({ label: '🌧️ Rainy-day pav bhaji', prompt: 'It’s raining. Get me a hot pav bhaji', filters: { dish: 'pav bhaji' } });
-  else if (weather && weather.temperature >= 33) list.push({ label: '☀️ Hot out: something light', prompt: 'It’s hot today. Something light and healthy, not spicy', filters: { cuisine: 'Healthy', max_spice: 1 } });
-  else if (weather && weather.temperature <= 16) list.push({ label: '🧣 Cold out: something warming', prompt: 'It’s cold. Get me a hot, spicy biryani', filters: { dish: 'biryani', min_spice: 3 } });
+const ideasShape = z.object({
+  ideas: z.array(z.object({
+    label: z.string().max(40).describe('For a button: one fitting emoji and two to four words'),
+    message: z.string().max(120).describe('What the customer would then say to the ordering assistant, in one plain sentence'),
+    search: searchInput.pick({ dish: true, cuisine: true, max_price: true, min_spice: true, max_spice: true, sort: true }).partial()
+      .describe('A search that finds it. dish holds only words from the menu names'),
+  })).min(4).max(8),
+});
+type Idea = z.output<typeof ideasShape>['ideas'][number];
 
-  if (hour >= 5 && hour < 11) {
-    list.push({ label: '🌅 Idli for breakfast', prompt: 'Idli sambar for breakfast', filters: { dish: 'idli' } });
-    list.push({ label: '⚡ Breakfast, quickly', prompt: 'A dosa for breakfast, as fast as possible', filters: { dish: 'dosa', sort: 'eta' } });
-  } else if (hour >= 11 && hour < 16) {
-    list.push({ label: '🍛 A thali for lunch', prompt: 'A veg thali for lunch', filters: { dish: 'thali' } });
-    list.push({ label: '⚡ Quick lunch', prompt: 'Lunch that arrives as fast as possible, under ₹300', filters: { max_price: 300, sort: 'eta' } });
-  } else if (hour >= 16 && hour < 19) {
-    list.push({ label: '☕ Evening snack: chaat', prompt: 'Some bhel puri for an evening snack', filters: { dish: 'bhel puri' } });
-    list.push({ label: '🥔 A vada pav', prompt: 'A vada pav please', filters: { dish: 'vada pav' } });
-  } else if (hour >= 19 && hour < 23) {
-    list.push({ label: '🍚 Biryani for dinner', prompt: 'A biryani for dinner', filters: { dish: 'biryani' } });
-    list.push({ label: '⚡ Dinner, quickly', prompt: 'Dinner that arrives as fast as possible', filters: { sort: 'eta' } });
-  } else {
-    list.push({ label: '🌙 Late-night noodles', prompt: 'Late-night hakka noodles', filters: { dish: 'noodles' } });
-    list.push({ label: '🌙 Late and quick', prompt: 'Whatever reaches me fastest right now, under ₹300', filters: { max_price: 300, sort: 'eta' } });
+const INSTRUCTIONS = `You suggest what to order on the start screen of an Indian food delivery app.
+Give 6 different ideas that suit the time of day and the weather, for the given diet. At least two should be about the weather if it is known and worth mentioning, such as rain, heat or cold; never mention weather that you weren't given. Make at least one about speed or price. Only use dishes from the menu names.`;
+
+const thought = new Map<string, Promise<Idea[]>>();
+
+/** The model's ideas for this hour, city and diet. Everyone in the same situation shares them, so it is asked rarely. */
+function ideasFor(db: Db, user: User, { hour, weather }: Moment): Promise<Idea[]> {
+  const sky = weather && { celsius: Math.round(weather.temperature), raining: weather.raining };
+  const key = JSON.stringify([user.city, user.diet, hour, weather?.raining]);
+  if (!thought.has(key)) {
+    if (thought.size > 500) thought.clear();
+    const asked = menuNames(db, user)
+      .then(menu => ask({ shape: ideasShape, instructions: INSTRUCTIONS, about: JSON.stringify({ hour_of_day: hour, weather: sky ?? 'unknown', city: user.city, diet: DIET_LABEL[user.diet], menu }) }))
+      .then(({ answer }) => answer.ideas);
+    thought.set(key, asked);
+    asked.catch(() => thought.delete(key)); // try again next time
   }
-  list.push({ label: '🌶️ Spicy, under ₹300', prompt: 'Something spicy under ₹300', filters: { min_spice: 3, max_price: 300 } });
-  list.push({ label: '⭐ Best rated near me', prompt: 'What’s the best-rated food near me?', filters: {} });
-  return list;
+  return thought.get(key)!;
 }
 
-export async function suggestions(db: Db, user: User, now: { hour: number; weather: Weather | null }) {
-  const [usual, ...found] = await Promise.all([
-    usualDishes(db, user),
-    ...ideas(now.hour, now.weather).map(async idea => ({
-      idea, matches: (await searchRestaurants(db, user, { ...idea.filters, limit: 1, dishes_per_restaurant: 1 })).total_restaurants,
-    })),
-  ]);
-  const possible = found.filter(f => f.matches > 0).map(({ idea: { label, prompt } }) => ({ label, prompt }));
-  const [top] = usual;
-  if (top) possible.unshift({ label: `❤️ Your usual: ${top.name}`, prompt: `My usual ${top.name} from ${top.restaurant_name}` });
-  return possible.slice(0, 4);
+async function menuNames(db: Db, user: User): Promise<string[]> {
+  const rows = await db.query<{ name: string }>(
+    `select distinct split_part(d.name, ' (', 1) as name from dishes d join restaurants r on r.id = d.restaurant_id where r.city = $1 and r.is_open order by 1`, [user.city],
+  );
+  return rows.map(r => r.name);
+}
+
+/** The model has the ideas; a real search decides which of them this user can order. */
+export async function suggestions(db: Db, user: User, now: Moment) {
+  const [[usual], ideas] = await Promise.all([usualDishes(db, user), ideasFor(db, user, now).catch(error => (console.error(error), []))]);
+  const possible: { label: string; prompt: string }[] = [];
+  if (usual) possible.push({ label: `❤️ Your usual: ${usual.name}`, prompt: `My usual ${usual.name} from ${usual.restaurant_name}` });
+  for (const { label, message, search } of ideas) {
+    if (possible.length === 4) break;
+    const { total_restaurants } = await searchRestaurants(db, user, { ...search, limit: 1, dishes_per_restaurant: 1 });
+    if (total_restaurants) possible.push({ label, prompt: message });
+  }
+  return possible;
 }
 
 export const hourInIndia = () => Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }));

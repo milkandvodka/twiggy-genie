@@ -1,12 +1,15 @@
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { ask } from '@/lib/ask';
 import { createEvalUser, updateProfile, type User } from '@/lib/auth';
 import { addToCart, viewCart } from '@/lib/cart';
 import type { Db } from '@/lib/db';
 import { activeGroupLink, addToGroup, createGroupLink, endGroupLink, viewGroup } from '@/lib/group';
 import { cancelOrder, placeOrder, previewOrder, usualDishes } from '@/lib/orders';
 import { orderEvents } from '@/lib/order-events';
-import { currentWeather, ideas, suggestions } from '@/lib/suggestions';
+import { currentWeather, suggestions } from '@/lib/suggestions';
 import { createTestDb } from './helpers';
+
+vi.mock('@/lib/ask', () => ({ ask: vi.fn() }));
 
 let db: Db;
 let host: User;
@@ -152,30 +155,40 @@ describe('group orders', () => {
 });
 
 describe('suggestions', () => {
-  const labels = (hour: number, weather: { temperature: number; raining: boolean } | null = null) => ideas(hour, weather).map(i => i.label).join(' | ');
-
-  test('follow the time of day', () => {
-    expect(labels(8)).toMatch(/breakfast/i);
-    expect(labels(13)).toMatch(/lunch/i);
-    expect(labels(17)).toMatch(/snack|chaat/i);
-    expect(labels(20)).toMatch(/dinner/i);
-    expect(labels(1)).toMatch(/late/i);
+  const model = vi.mocked(ask) as any;
+  const thinks = (...ideas: { label: string; message?: string; search: object }[]) => model.mockResolvedValue({ answer: { ideas: ideas.map(i => ({ message: i.label, ...i })) } });
+  let hour = 0; // ideas are remembered per hour, so every test takes an hour of its own
+  beforeEach(() => {
+    hour++;
+    model.mockReset();
   });
 
-  test('follow the weather', () => {
-    expect(labels(13, { temperature: 26, raining: true })).toMatch(/rain/i);
-    expect(labels(13, { temperature: 38, raining: false })).toMatch(/hot out/i);
-    expect(labels(13, { temperature: 12, raining: false })).toMatch(/cold/i);
-    expect(labels(13)).not.toMatch(/rain|hot out|cold/i);
+  test('the model gets the time, the weather, the diet and what is on the menus', async () => {
+    thinks({ label: 'Dosa', search: { dish: 'dosa' } });
+    await suggestions(db, host, { hour, weather: { temperature: 21.6, raining: true } });
+    expect(JSON.parse(model.mock.calls[0][0].about)).toMatchObject({
+      hour_of_day: hour, weather: { celsius: 22, raining: true }, city: 'Bengaluru', diet: 'vegetarian', menu: expect.arrayContaining(['Masala Dosa']),
+    });
   });
 
-  test.each(['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'])('are all things a veg user in %s can order', async city => {
-    const { user } = await createEvalUser(db, { diet: 'veg', city });
-    for (const hour of [8, 13, 17, 20, 1]) {
-      const s = await suggestions(db, user, { hour, weather: { temperature: 26, raining: true } });
-      expect(s.length).toBeGreaterThanOrEqual(2);
-      expect(s.length).toBeLessThanOrEqual(4);
-    }
+  test('only what this user can order is shown, and at most four', async () => {
+    thinks({ label: 'Butter chicken', search: { dish: 'butter chicken' } }, { label: 'Pizza', search: { dish: 'pizza' } },
+      ...['Dosa', 'Idli', 'Pav Bhaji', 'Quick', 'More'].map(label => ({ label, search: label === 'Quick' || label === 'More' ? {} : { dish: label } })));
+    expect((await suggestions(db, host, { hour, weather: null })).map(s => s.label)).toEqual(['Dosa', 'Idli', 'Pav Bhaji', 'Quick']);
+  });
+
+  test('people in the same situation share the ideas', async () => {
+    thinks({ label: 'Dosa', search: { dish: 'dosa' } });
+    await suggestions(db, host, { hour, weather: null });
+    await suggestions(db, host, { hour, weather: null });
+    expect(model).toHaveBeenCalledTimes(1);
+  });
+
+  test('without the model there are none, and it is asked again next time', async () => {
+    model.mockRejectedValueOnce(new Error('down'));
+    expect(await suggestions(db, host, { hour, weather: null })).toEqual([]);
+    thinks({ label: 'Dosa', search: { dish: 'dosa' } });
+    expect(await suggestions(db, host, { hour, weather: null })).toHaveLength(1);
   });
 
   test('a friend’s dish in a group order doesn’t become the host’s usual', async () => {
@@ -190,7 +203,8 @@ describe('suggestions', () => {
   test('start with the usual, once there is one', async () => {
     await addToCart(db, host, { dish_id: 'D0001' });
     await placeOrder(db, host, await previewOrder(db, host));
-    expect((await suggestions(db, host, { hour: 13, weather: null }))[0]).toMatchObject({ label: expect.stringMatching(/usual.*Mysore Masala Dosa/i) });
+    thinks({ label: 'Dosa', search: { dish: 'dosa' } });
+    expect((await suggestions(db, host, { hour, weather: null }))[0]).toMatchObject({ label: expect.stringMatching(/usual.*Mysore Masala Dosa/i) });
   });
 
   test('do without the weather when it can’t be had', async () => {
