@@ -5,8 +5,9 @@ import { addToCart, viewCart } from '@/lib/cart';
 import type { Db } from '@/lib/db';
 import { activeGroupLink, addToGroup, createGroupLink, endGroupLink, viewGroup } from '@/lib/group';
 import { cancelOrder, placeOrder, previewOrder, usualDishes } from '@/lib/orders';
+import { saveMessage } from '@/lib/genie/history';
 import { orderEvents } from '@/lib/order-events';
-import { currentWeather, suggestions } from '@/lib/suggestions';
+import { currentWeather, nextReplies, suggestions } from '@/lib/suggestions';
 import { createTestDb } from './helpers';
 
 vi.mock('@/lib/ask', () => ({ ask: vi.fn() }));
@@ -154,6 +155,33 @@ describe('group orders', () => {
   });
 });
 
+describe('what to say next', () => {
+  const model = vi.mocked(ask) as any;
+  const said = async (role: 'user' | 'assistant', ...parts: any[]) => saveMessage(db, host.id, { id: crypto.randomUUID(), role, parts });
+  beforeEach(() => void model.mockReset());
+
+  test('the model sees the end of the conversation and proposes short replies', async () => {
+    await said('user', { type: 'text', text: 'ek dosa do' });
+    await said('assistant', { type: 'text', text: 'Masala Dosa ₹272. Order kar doon?' });
+    model.mockResolvedValue({ answer: { replies: ['Do kar do', 'Kuch kam teekha', 'Saath mein idli'] } });
+    expect(await nextReplies(db, host)).toEqual(['Do kar do', 'Kuch kam teekha', 'Saath mein idli']);
+    const about = JSON.parse(model.mock.calls[0][0].about);
+    expect(about.conversation.at(-1)).toEqual({ genie: 'Masala Dosa ₹272. Order kar doon?' });
+    expect(about.conversation.at(-2)).toEqual({ user: 'ek dosa do' });
+  });
+
+  test('before the first message there is nothing to reply to', async () => {
+    expect(await nextReplies(db, host)).toEqual([]);
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  test('without the model there are none', async () => {
+    await said('assistant', { type: 'text', text: 'Hi' });
+    model.mockRejectedValue(new Error('down'));
+    expect(await nextReplies(db, host)).toEqual([]);
+  });
+});
+
 describe('suggestions', () => {
   const model = vi.mocked(ask) as any;
   const thinks = (...ideas: { label: string; message?: string; search: object }[]) => model.mockResolvedValue({ answer: { ideas: ideas.map(i => ({ message: i.label, ...i })) } });
@@ -171,10 +199,10 @@ describe('suggestions', () => {
     });
   });
 
-  test('only what this user can order is shown, and at most four', async () => {
+  test('only what this user can order is shown, and at most six', async () => {
     thinks({ label: 'Butter chicken', search: { dish: 'butter chicken' } }, { label: 'Pizza', search: { dish: 'pizza' } },
       ...['Dosa', 'Idli', 'Pav Bhaji', 'Quick', 'More'].map(label => ({ label, search: label === 'Quick' || label === 'More' ? {} : { dish: label } })));
-    expect((await suggestions(db, host, { hour, weather: null })).map(s => s.label)).toEqual(['Dosa', 'Idli', 'Pav Bhaji', 'Quick']);
+    expect((await suggestions(db, host, { hour, weather: null })).map(s => s.label)).toEqual(['Dosa', 'Idli', 'Pav Bhaji', 'Quick', 'More']);
   });
 
   test('people in the same situation share the ideas', async () => {
@@ -205,6 +233,11 @@ describe('suggestions', () => {
     await placeOrder(db, host, await previewOrder(db, host));
     thinks({ label: 'Dosa', search: { dish: 'dosa' } });
     expect((await suggestions(db, host, { hour, weather: null }))[0]).toMatchObject({ label: expect.stringMatching(/usual.*Mysore Masala Dosa/i) });
+  });
+
+  test('every idea comes with a dish to show a picture of', async () => {
+    thinks({ label: 'Something crispy', search: { dish: 'dosa' } });
+    expect((await suggestions(db, host, { hour, weather: null }))[0].dish).toMatch(/Dosa/);
   });
 
   test('do without the weather when it can’t be had', async () => {

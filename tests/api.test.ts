@@ -36,6 +36,7 @@ const routes = {
   '/api/restaurants/[id]/menu': () => import('@/app/api/restaurants/[id]/menu/route'),
   '/api/cart': () => import('@/app/api/cart/route'),
   '/api/suggestions': () => import('@/app/api/suggestions/route'),
+  '/api/suggestions/replies': () => import('@/app/api/suggestions/replies/route'),
   '/api/group': () => import('@/app/api/group/route'),
   '/api/orders/[id]/events': () => import('@/app/api/orders/[id]/events/route'),
   '/api/voice/listen': () => import('@/app/api/voice/listen/route'),
@@ -138,7 +139,7 @@ describe('sign-in', () => {
   test.each([
     ['GET', '/api/profile'], ['PUT', '/api/profile'], ['GET', '/api/tokens'], ['POST', '/api/tokens'], ['DELETE', '/api/tokens/[id]'],
     ['GET', '/api/restaurants'], ['GET', '/api/restaurants/[id]/menu'], ['GET', '/api/cart'], ['POST', '/api/cart'], ['DELETE', '/api/cart'],
-    ['GET', '/api/suggestions'], ['POST', '/api/group'], ['DELETE', '/api/group'], ['GET', '/api/orders/[id]/events'],
+    ['GET', '/api/suggestions'], ['GET', '/api/suggestions/replies'], ['POST', '/api/group'], ['DELETE', '/api/group'], ['GET', '/api/orders/[id]/events'],
     ['GET', '/api/chat'], ['POST', '/api/chat'], ['DELETE', '/api/chat'],
     ['GET', '/api/orders'], ['POST', '/api/orders'], ['POST', '/api/orders/preview'], ['GET', '/api/orders/[id]'], ['POST', '/api/orders/[id]/cancel'],
   ])('%s %s needs a login', async (method, path) => {

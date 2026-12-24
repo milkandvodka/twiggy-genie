@@ -4,10 +4,12 @@ import { ask } from './ask';
 import type { User } from './auth';
 import { searchRestaurants } from './catalog';
 import type { Db } from './db';
+import { loadHistory } from './genie/history';
 import { usualDishes } from './orders';
 import { CITIES, type City } from './profile';
 import { DIET_LABEL } from './rules';
 import { searchInput } from './schemas';
+import { answerOf, textOf } from './trace';
 
 export interface Weather {
   temperature: number;
@@ -20,7 +22,7 @@ interface Moment {
 
 const ideasShape = z.object({
   ideas: z.array(z.object({
-    label: z.string().max(40).describe('For a button: one fitting emoji and two to four words'),
+    label: z.string().max(40).describe('For a tile with a picture of the dish: two to four words, no emoji'),
     message: z.string().max(120).describe('What tapping it asks the ordering assistant for, in one plain sentence. Names the same dish, limit or speed as the label'),
     search: searchInput.pick({ dish: true, cuisine: true, max_price: true, min_spice: true, max_spice: true, sort: true }).partial()
       .describe('A search that finds it. dish holds only words from the menu names'),
@@ -59,10 +61,33 @@ async function menuNames(db: Db, user: User): Promise<string[]> {
 export async function suggestions(db: Db, user: User, now: Moment) {
   const [[usual], ideas] = await Promise.all([usualDishes(db, user), ideasFor(db, user, now).catch(error => (console.error(error), []))]);
   const found = await Promise.all(ideas.map(i => searchRestaurants(db, user, { ...i.search, limit: 1, dishes_per_restaurant: 1 })));
-  const possible = ideas.filter((_, i) => found[i].total_restaurants > 0).map(i => ({ label: i.label, prompt: i.message }));
-  if (usual) possible.unshift({ label: `❤️ Your usual: ${usual.name}`, prompt: `My usual ${usual.name} from ${usual.restaurant_name}` });
-  return possible.slice(0, 4);
+  const possible = ideas.flatMap((idea, i) => {
+    const dish = found[i].restaurants[0]?.matching_dishes[0];
+    return dish ? [{ label: idea.label, prompt: idea.message, dish: dish.name }] : [];
+  });
+  if (usual) possible.unshift({ label: `Your usual: ${usual.name}`, prompt: `My usual ${usual.name} from ${usual.restaurant_name}`, dish: usual.name });
+  return possible.slice(0, 6);
 }
+
+const repliesShape = z.object({ replies: z.array(z.string().max(60)).min(2).max(4) });
+
+/** Things the user might say next, to tap instead of typing. */
+export async function nextReplies(db: Db, user: User): Promise<string[]> {
+  const conversation = (await loadHistory(db, user.id, 6)).map(m => (m.role === 'user' ? { user: textOf(m.parts) } : { genie: answerOf(m) }));
+  if (!conversation.length) return [];
+  try {
+    const { answer } = await ask({ shape: repliesShape, instructions: REPLIES, about: JSON.stringify({ conversation, diet: DIET_LABEL[user.diet] }) });
+    return answer.replies;
+  } catch (error) {
+    console.error(error);
+    return []; // they can still type
+  }
+}
+
+const REPLIES = `Genie is an ordering assistant in an Indian food delivery app. You suggest what the user could tap as their next message.
+Give 3 replies that move this order along from Genie's last message, each different and two to six words, in the user's own voice, language and script.
+If Genie asked something, answer it in different ways. If it named dishes, let them pick one. If it showed an order, suggest changes to it, such as a different number, less spicy, or something to go with it. If an order was placed, suggest tracking it or something else to eat.
+Never suggest saying yes to an order: the app has a button for that. Never suggest changing the diet, the allergies or the address.`;
 
 export const hourInIndia = () => Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }));
 
