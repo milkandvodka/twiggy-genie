@@ -21,3 +21,6 @@ export const Minus = icon(<path d="M5.5 12h13" />);
 export const Friends = icon(<><circle cx="9" cy="8.5" r="3.5" /><path d="M2.5 19.5c.8-3.5 3.3-5 6.5-5s5.7 1.5 6.5 5M16 5.5a3.5 3.5 0 0 1 0 6M18.5 14.9c1.7.8 2.7 2.3 3 4.6" /></>);
 export const Search = icon(<><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></>);
 export const Spinner = icon(<path className="spin origin-center" d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5" />);
+export const Star = icon(<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8Z" fill="currentColor" />);
+export const Clock = icon(<><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" /></>);
+export const Chilli = icon(<><path d="M15 7.5c2.5.5 3.5 2.500 3 5C17 17.500 11 20.500 4 20c5-1.500 7.500-4 8-8.500.2-2 1.200-3.500 3-4Z" fill="currentColor" /><path d="M15 7.500c0-2 .8-3.500 2.500-4" /></>);
