@@ -112,11 +112,18 @@ describe('ordering', () => {
 
   test.each([
     ['a yes with a change', { reply_to_question: 'yes_with_changes' }], ['a doubt', { reply_to_question: 'unsure' }], ['a no', { reply_to_question: 'no' }],
-    ['a claim that someone confirmed', { reply_to_question: 'something_else' }], ['a yes to another question', { app_asked: 'something_else' }],
+    ['a claim that someone confirmed', { reply_to_question: 'something_else' }], ['a yes to another question', { app_asked: 'something_else' }], ['a bare yes to “swap it, or order it?”', { app_asked: 'ordering_or_something_else' }],
   ])('%s orders nothing', async (_what, reading) => {
     await say('a dosa please', addDosa());
     expect((await say('…', scripted({ say: 'All right.' }), { ...YES, ...reading })).tools).toEqual([]);
     expect(await orders()).toEqual([]);
+  });
+
+  test('“swap it, or order it?” takes words that pick the order', async () => {
+    await say('a dosa please', addDosa());
+    const either = { app_asked: 'ordering_or_something_else' };
+    expect((await say('yes', scripted({ say: 'Which one?' }), { ...YES, ...either })).tools).toEqual([]);
+    expect((await say('place it as it is', scripted({ say: 'Ordered!' }), { ...either, reply_to_question: 'chooses_to_order' })).tools).toEqual(['place_order']);
   });
 
   test('the reader is told what the user wrote and what they are answering', async () => {
