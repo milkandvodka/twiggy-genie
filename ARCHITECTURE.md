@@ -160,7 +160,7 @@ erDiagram
 | Decision | Why | What it costs |
 | --- | --- | --- |
 | One app instead of three services | One deployment, one set of rules | The parts can't be scaled separately |
-| Our own small OAuth server instead of a login service | It ends in the token table we already had, and needs no other account to run | About 170 lines that have to be right. `tests/oauth.test.ts` attacks them, and `npm run oauth-check` goes the whole way with the official client |
+| Our own small OAuth server instead of a login service | It ends in the token table we already had, and needs no other account to run | About 150 lines that have to be right. `tests/oauth.test.ts` attacks them, and `npm run oauth-check` goes the whole way with the official client |
 | Genie talks to the MCP server in process | It uses the very same tools and errors as any other client, without a network hop | It doesn't exercise the network path. `npm run mcp-check` does |
 | Edits through `add_to_cart` with `mode: "set"` | The brief fixes the tool list, so there is no `remove_from_cart` | A slightly fuller tool description |
 | A model call to read every message | It understands any wording and language. A word list missed "haan kardo" and could never be finished | One more model call before every reply. The median reply went from 6.6 to 9.1 seconds between eval rounds 5 and 7, which also includes the model wording the preview. A misreading is possible, so its effects are bounded as described above |
