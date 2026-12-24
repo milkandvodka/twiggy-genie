@@ -39,10 +39,10 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
 /** Checked when the email is unknown, so that case takes as long as a wrong password. */
 const DUMMY_HASH = `scrypt:${'A'.repeat(22)}:${'A'.repeat(43)}`;
 
-const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
+const email = z.string().trim().toLowerCase().pipe(z.email('Check your email address. It should look like name@example.com.').max(254));
 const signupSchema = z.object({
   email,
-  password: z.string().min(8, 'Use at least 8 characters').max(200),
+  password: z.string().min(8, 'Use at least 8 characters for your password.').max(200),
   name: z.string().trim().min(1).max(60),
   profile: z.unknown(),
 });

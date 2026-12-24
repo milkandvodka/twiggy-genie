@@ -61,7 +61,7 @@ export type Group = Awaited<ReturnType<typeof viewGroup>>;
 const friendInput = z.object({
   dish_id: z.string().max(20),
   // Typed by strangers, shown to the host and read by AI assistants: only the characters that a name needs.
-  name: z.string().trim().regex(/^[\p{L}\p{M}\d .'’-]{1,24}$/u, 'Use up to 24 letters for your name'),
+  name: z.string().trim().regex(/^[\p{L}\p{M}\d .'’-]{1,24}$/u, 'Use up to 24 letters for your name.'),
   quantity: z.number().int().min(1).max(10).default(1),
 });
 

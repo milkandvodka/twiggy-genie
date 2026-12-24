@@ -24,6 +24,10 @@ export type City = keyof typeof CITIES;
 
 /** Half a degree is about 55 km: generous for one city, too small to reach another. */
 const MAX_OFFSET = 0.5;
+export const isIn = (city: City, at: { lat: number; lng: number }) =>
+  Math.max(Math.abs(at.lat - CITIES[city].lat), Math.abs(at.lng - CITIES[city].lng)) <= MAX_OFFSET;
+
+const BUDGET = 'Choose a budget between ₹1 and ₹1,00,000, or leave it empty.';
 
 const profileSchema = z
   .object({
@@ -31,15 +35,14 @@ const profileSchema = z
     allergens: z.array(z.string().max(40)).max(30).default([]),
     city: z.enum(Object.keys(CITIES) as [City, ...City[]]),
     address: z.string().trim().max(200).optional(),
-    budget: z.coerce.number().positive().max(100_000).transform(Math.round).nullish(),
+    budget: z.coerce.number(BUDGET).positive(BUDGET).max(100_000, BUDGET).transform(Math.round).nullish(),
     lat: z.number().nullish(),
     lng: z.number().nullish(),
   })
   .superRefine((p, ctx) => {
-    if ((p.lat == null) !== (p.lng == null)) ctx.addIssue({ code: 'custom', path: ['lat'], message: 'Send both lat and lng, or neither' });
-    const centre = CITIES[p.city];
-    if (p.lat != null && p.lng != null && centre && Math.max(Math.abs(p.lat - centre.lat), Math.abs(p.lng - centre.lng)) > MAX_OFFSET) {
-      ctx.addIssue({ code: 'custom', path: ['lat'], message: `That position is not in ${p.city}` });
+    if ((p.lat == null) !== (p.lng == null)) ctx.addIssue({ code: 'custom', path: ['lat'], message: 'Send both lat and lng, or neither.' });
+    if (p.lat != null && p.lng != null && p.city in CITIES && !isIn(p.city, { lat: p.lat, lng: p.lng })) {
+      ctx.addIssue({ code: 'custom', path: ['lat'], message: `That location is outside ${p.city}.` });
     }
   });
 
@@ -47,7 +50,8 @@ const profileSchema = z
 export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   const result = schema.safeParse(input);
   if (result.success) return result.data;
-  const message = result.error.issues.map(i => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');
+  // Messages we wrote are whole sentences for people. The library's own need the field name to make sense.
+  const message = result.error.issues.map(i => (i.path.length && !i.message.endsWith('.') ? `${i.path.join('.')}: ${i.message}` : i.message)).join(' ');
   throw new AppError('INVALID_INPUT', message);
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { AppError } from '@/lib/errors';
-import { parseProfile } from '@/lib/profile';
+import { isIn, parseProfile } from '@/lib/profile';
 import { blockReasons, untrackedAllergens, type Diet } from '@/lib/rules';
 
 const dish = (over = {}) => ({ veg_type: 'veg', jain_friendly: true, allergens: [] as string[], ...over });
@@ -70,5 +70,22 @@ describe('profile', () => {
     ['not an object', null],
   ])('rejects %s', (_name, input) => {
     expect(() => parseProfile(input)).toThrow(AppError);
+  });
+
+  test.each([
+    [{ lat: 20.35, lng: 85.82 }, 'That location is outside Pune.'],
+    [{ budget: 500_000 }, 'Choose a budget between ₹1 and ₹1,00,000, or leave it empty.'],
+    [{ budget: 'lots' }, 'Choose a budget between ₹1 and ₹1,00,000, or leave it empty.'],
+  ])('says what is wrong with %o in plain words, without field names', (change, message) => {
+    expect(() => parseProfile({ diet: 'veg', city: 'Pune', ...change })).toThrow(new AppError('INVALID_INPUT', message));
+  });
+
+  test('a mistake only a program makes still names the field', () => {
+    expect(() => parseProfile({ diet: 'keto', city: 'Pune' })).toThrow(/^diet: /);
+  });
+
+  test('knows whether someone is in a city', () => {
+    expect(isIn('Pune', { lat: 18.55, lng: 73.9 })).toBe(true);
+    expect(isIn('Pune', { lat: 20.35, lng: 85.82 })).toBe(false);
   });
 });
