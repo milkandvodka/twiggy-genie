@@ -7,7 +7,7 @@ import * as z from 'zod';
 import type { User } from './auth';
 import type { Db } from './db';
 import { AppError } from './errors';
-import { languageOf } from './genie/confirm';
+import { LANGUAGES } from './languages';
 import { parse } from './profile';
 
 export const canListen = () => Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION);
@@ -46,15 +46,17 @@ async function ask(get: typeof fetch, url: string, init: RequestInit): Promise<a
 
 const MAX_AUDIO_BYTES = 1_000_000; // the page stops recording after 20 seconds, which is far less than this
 
+const SOUND_TYPES = ['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/wav'];
+
 const recording = z.object({
   audio: z.instanceof(Uint8Array).refine(a => a.length > 0, 'Nothing was recorded').refine(a => a.length <= MAX_AUDIO_BYTES, 'That recording is too long'),
-  type: z.string().regex(/^audio\/(webm|mp4|ogg|mpeg|wav)\b/, 'Send a sound recording'),
+  type: z.string().refine(t => SOUND_TYPES.includes(t.split(';')[0]), 'Send a sound recording'),
   language: z.enum(['en-IN', 'hi-IN']),
 });
 
 /** Every kind of dish on the menus, so that "dabeli" isn't heard as "the belly". */
 async function dishNames(db: Db): Promise<string[]> {
-  const rows = await db.query<{ name: string }>(`select distinct regexp_replace(name, ' \\(.*\\)$', '') as name from dishes order by 1`);
+  const rows = await db.query<{ name: string }>(`select distinct split_part(name, ' (', 1) as name from dishes order by 1`);
   return rows.map(r => r.name);
 }
 
@@ -75,33 +77,28 @@ export async function listen(db: Db, user: User, input: z.input<typeof recording
 
 const MAX_SPOKEN = 500;
 
-/** A written reply as it would be said: no formatting, emoji or order numbers, and prices in words. */
-export function speakable(text: string): string {
-  const rupees = languageOf(text) === 'hindi' ? 'रुपये' : 'rupees';
-  const said = text
-    .replace(/\s*\(ORD-\w+\)/g, '')
-    .replace(/₹([\d,]+)/g, (_, n) => `${n.replaceAll(',', '')} ${rupees}`)
-    .replace(/[*_#×]|\p{Extended_Pictographic}|\uFE0F/gu, '')
-    .split(/\n+/)
-    .map(line => line.replace(/^\s*[-•]\s/, '').replace(/\s+/g, ' ').trim())
-    .filter(line => /[\p{L}\d]/u.test(line))
-    .map(line => (/[.!?।:,]$/.test(line) ? line : `${line}.`))
-    .join(' ');
-  if (said.length <= MAX_SPOKEN) return said;
-  const cut = said.slice(0, MAX_SPOKEN);
-  return cut.slice(0, Math.max(...['.', '!', '?', '।'].map(end => cut.lastIndexOf(end))) + 1) || cut;
+/** As many whole sentences as fit. Genie writes spoken replies short, so this only guards the quota. */
+function shorten(text: string, language: string): string {
+  if (text.length <= MAX_SPOKEN) return text;
+  let kept = '';
+  for (const { segment } of new Intl.Segmenter(language, { granularity: 'sentence' }).segment(text)) {
+    if ((kept + segment).length > MAX_SPOKEN) break;
+    kept += segment;
+  }
+  return kept.trim() || text.slice(0, MAX_SPOKEN);
 }
 
-/** Returns an MP3. */
+const speech = z.object({ text: z.string().trim().min(1, 'There is nothing to say').max(5000), language: z.enum(LANGUAGES) });
+
+/** Returns an MP3. The text was written to be heard, and the language is the one the user speaks. */
 export async function speak(db: Db, user: User, input: unknown, get: typeof fetch = fetch): Promise<Uint8Array<ArrayBuffer>> {
-  const text = speakable(parse(z.string().max(5000), input));
-  if (!text) throw new AppError('INVALID_INPUT', 'There is nothing to say.');
+  const { text, language } = parse(speech, input);
   if (!canSpeak()) throw unavailable();
   await count(db, user, 'speak');
-  const language = languageOf(text) === 'english' ? 'en-IN' : 'hi-IN'; // sent under its current and its older name
   const spoken = await ask(get, 'https://api.sarvam.ai/text-to-speech', {
     headers: { 'api-subscription-key': process.env.SARVAM_API_KEY!, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, language_code: language, target_language_code: language, model: 'bulbul:v3', output_audio_codec: 'mp3' }),
+    // The language is sent under its current and its older name.
+    body: JSON.stringify({ text: shorten(text, language), language_code: language, target_language_code: language, model: 'bulbul:v3', output_audio_codec: 'mp3' }),
   });
   if (!spoken.audios?.[0]) throw unavailable();
   return new Uint8Array(Buffer.from(spoken.audios[0], 'base64'));

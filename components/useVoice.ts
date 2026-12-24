@@ -79,11 +79,11 @@ export function useVoice(language: VoiceLanguage, onHeard: (text: string) => voi
     setState('listening');
   }, [language, onHeard, hush]);
 
-  const speak = useCallback(async (text: string) => {
+  const speak = useCallback(async (text: string, inLanguage: string) => {
     hush();
     const mine = turn.current;
     try {
-      const response = await fetch('/api/voice/speak', { method: 'POST', body: JSON.stringify({ text }) });
+      const response = await fetch('/api/voice/speak', { method: 'POST', body: JSON.stringify({ text, language: inLanguage }) });
       if (!response.ok) throw new Error(String(response.status));
       const clip = await audio.current!.decodeAudioData(await response.arrayBuffer());
       if (mine !== turn.current) return;
@@ -94,8 +94,8 @@ export function useVoice(language: VoiceLanguage, onHeard: (text: string) => voi
     } catch {
       // The day's limit is used up, or the service is down: the browser's own voice is plainer but always there.
       if (mine !== turn.current || !window.speechSynthesis) return;
-      const words = new SpeechSynthesisUtterance(text.replace(/[*_#×]|\p{Extended_Pictographic}/gu, '').replaceAll('₹', 'rupees '));
-      words.lang = /[\u0900-\u097F]/.test(text) ? 'hi-IN' : 'en-IN';
+      const words = new SpeechSynthesisUtterance(text);
+      words.lang = inLanguage;
       window.speechSynthesis.speak(words);
     }
   }, [hush]);
