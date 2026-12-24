@@ -4,9 +4,9 @@ import type { User } from '@/lib/auth';
 import { announceChange, api } from '@/lib/client';
 import { CITIES } from '@/lib/profile';
 import { ALLERGENS } from '@/lib/rules';
-import { plain } from './marks';
+import { DishImage, plain } from './marks';
 
-const DIETS = { veg: 'Vegetarian', jain: 'Jain', eggetarian: 'Vegetarian, with eggs', nonveg: 'Everything' };
+const DIETS = { veg: ['Vegetarian', 'Veg Thali'], jain: ['Jain', 'Rava Upma'], eggetarian: ['Veg and eggs', 'Egg Biryani'], nonveg: ['Everything', 'Butter Chicken'] };
 
 export function readProfile(form: FormData) {
   const text = (key: string) => String(form.get(key) ?? '').trim();
@@ -36,18 +36,23 @@ export function ProfileFields({ user }: { user?: User }) {
   return (
     <>
       <div><label className="label" htmlFor="name">Name</label><input className="field" id="name" name="name" defaultValue={user?.name} autoComplete="name" required maxLength={60} /></div>
-      <div>
-        <label className="label" htmlFor="diet">I eat</label>
-        <select className="field" id="diet" name="diet" defaultValue={user?.diet ?? 'veg'}>
-          {Object.entries(DIETS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </div>
+      <fieldset>
+        <legend className="label">I eat</legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {Object.entries(DIETS).map(([value, [label, dish]]) => (
+            <label key={value} className="group relative flex flex-col items-center rounded-3xl border-2 border-line bg-white px-2 pb-3 pt-1 text-center font-semibold leading-tight transition-colors has-checked:border-rani has-checked:bg-rani-soft has-focus-visible:outline-3 has-focus-visible:outline-ink">
+              <input type="radio" name="diet" value={value} defaultChecked={value === (user?.diet ?? 'veg')} className="sr-only" />
+              <DishImage name={dish} className="h-20 w-full" />{label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <fieldset>
         <legend className="label">I’m allergic to</legend>
         <div className="flex flex-wrap gap-2">
           {ALLERGENS.map(a => (
-            <label key={a} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-steel-line bg-white px-3 has-checked:border-leaf has-checked:bg-leaf has-checked:text-white">
-              <input type="checkbox" name="allergens" value={a} defaultChecked={user?.allergens.includes(a)} className="accent-turmeric" />{plain(a)}
+            <label key={a} className="relative flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-line bg-white px-4 font-semibold transition-colors hover:border-rani has-checked:border-rani has-checked:bg-rani has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-ink">
+              <input type="checkbox" name="allergens" value={a} defaultChecked={user?.allergens.includes(a)} className="sr-only" />{plain(a)}
             </label>
           ))}
         </div>

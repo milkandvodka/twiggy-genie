@@ -1,31 +1,29 @@
+import Link from 'next/link';
 import { DemoButton } from './AuthForm';
+import { GenieView } from './GenieView';
 import { Header } from './Header';
-import { VegMark } from './marks';
+import { DishImage } from './marks';
 
-/** The product in one picture: a sentence goes in, a checked bill comes out. */
+const MENU = ['Masala Dosa', 'Pani Puri', 'Butter Chicken', 'Veg Hakka Noodles', 'Gulab Jamun', 'Hyderabadi Chicken Biryani', 'Vada Pav', 'Prawn Curry', 'Idli Sambar', 'Chilli Paneer', 'Bhel Puri', 'Rasmalai'];
+
+/** The product in one picture: someone says what they want, and Genie is all ears. */
 export function Landing() {
   return (
-    <div className="flex min-h-dvh flex-col bg-leaf text-white">
+    <div className="flex min-h-dvh flex-col overflow-hidden bg-marigold">
       <Header signedIn={false} />
-      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
-        <div>
-          <h1 className="text-[clamp(2.4rem,5.2vw,4.25rem)] font-extrabold leading-[1.02] tracking-tight">“Something spicy under ₹300. No peanuts, I’m vegetarian.”</h1>
-          <p className="mt-6 max-w-[46ch] text-xl text-white/90">That’s all it takes. Genie finds the dish, checks it against your diet and allergies, and orders when you say yes.</p>
-          <div className="mt-8"><DemoButton>Try it now, no sign-up</DemoButton></div>
-        </div>
-        <div className="unroll mx-auto w-full max-w-sm">
-          <section className="bill" aria-label="An example order">
-            <h2 className="text-2xl">Sweet Corner 85</h2>
-            <p className="pb-3 text-ink-soft">South Indian, arrives in about 20 min</p>
-            <p className="bill-rule flex justify-between gap-3 py-3">
-              <span><span className="mr-1.5 align-[-2px]"><VegMark type="veg" /></span>Mysore Masala Dosa</span><strong className="tabular-nums">₹272</strong>
-            </p>
-            <ul className="bill-rule space-y-1 py-3 text-ink-soft"><li>Spicy, 4 out of 5</li><li>No peanuts</li><li>Under ₹300</li></ul>
-            <p className="bill-rule flex justify-between pt-3 font-display text-2xl font-bold"><span>Total</span><span className="tabular-nums">₹272</span></p>
-            <p className="pt-3">Shall I place this order?</p>
-          </section>
+      <main className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-2 px-5 sm:px-8 lg:grid-cols-[1.15fr_1fr]">
+        <GenieView className="h-[38dvh] w-full lg:order-2 lg:h-[min(72dvh,44rem)]" />
+        <div className="pb-6">
+          <h1 className="text-[clamp(2.7rem,6.3vw,5.8rem)] leading-[0.95] tracking-tight">Say what you feel like eating</h1>
+          <p className="say relative mt-6 w-fit max-w-[30ch] rounded-3xl rounded-br-md bg-rani px-6 py-3 text-xl text-white">Something spicy under ₹300, no peanuts, I’m vegetarian</p>
+          <p className="mt-6 max-w-[44ch] text-xl">Genie finds it, checks it against your diet and allergies, and orders when you say yes. Type it or say it, in any Indian language.</p>
+          <div className="mt-7 flex flex-wrap items-center gap-3"><DemoButton className="btn-main min-h-16 px-9 text-2xl">Try it now</DemoButton><Link href="/signup" className="btn-quiet min-h-16">Create an account</Link></div>
+          <p className="mt-3">No sign-up needed to try. Nothing real is ordered or charged.</p>
         </div>
       </main>
+      <div className="overflow-hidden bg-pista py-2" aria-hidden="true">
+        <div className="drift flex w-max">{[...MENU, ...MENU].map((d, i) => <DishImage key={i} name={d} className="mx-4 h-24 w-28 lg:h-28 lg:w-36" />)}</div>
+      </div>
     </div>
   );
 }

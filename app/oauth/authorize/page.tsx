@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { Header } from '@/components/Header';
+import { Page as Frame } from '@/components/Header';
 import { Consent } from '@/components/Consent';
 import { getDb } from '@/lib/db';
 import { describe } from '@/lib/mcp';
@@ -17,19 +17,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const asked = await authorizationRequest(getDb(), origin, params).catch(error => ({ problem: describe(error).message }));
   if ('problem' in asked) {
     return (
-      <>
-        <Header />
-        <main className="mx-auto max-w-md px-4 py-10">
+      <Frame width="max-w-md">
           <h1 className="text-4xl">This link doesn’t work</h1>
           <p className="problem mt-6" role="alert">{asked.problem}</p>
-        </main>
-      </>
+      </Frame>
     );
   }
   const { protocol, host } = new URL(asked.request.redirect_uri);
   return (
-    <>
-      <Header />
+    <Frame width="max-w-md">
       <Consent
         assistant={asked.client.name}
         returnsTo={protocol === 'https:' ? host : protocol === 'http:' ? 'an app on this computer' : `the ${protocol.slice(0, -1)} app`}
@@ -37,6 +33,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         request={asked.request}
         no={await denial(getDb(), origin, params)}
       />
-    </>
+    </Frame>
   );
 }

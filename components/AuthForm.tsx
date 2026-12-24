@@ -38,7 +38,9 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'signup'; next?: stri
   }
 
   return (
-    <main className="mx-auto max-w-md px-4 py-10">
+    <main className="mx-auto w-full max-w-lg px-3 pb-10">
+      <img src="/genie.webp" alt="" className="pop mx-auto -mb-7 h-48" />
+      <div className="card relative px-5 py-8 sm:px-9">
       <h1 className="text-4xl">{signup ? 'Create your account' : 'Log in'}</h1>
       <form onSubmit={submit} className="mt-6 space-y-5">
         <div><label className="label" htmlFor="email">Email</label><input className="field" id="email" name="email" type="email" autoComplete="email" required /></div>
@@ -55,6 +57,7 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'signup'; next?: stri
         <Link className="btn-text" href={`${signup ? '/login' : '/signup'}${next ? `?next=${encodeURIComponent(next)}` : ''}`}>{signup ? 'I have an account' : 'Create an account'}</Link>
         <DemoButton className="btn-text">Try it without signing up</DemoButton>
       </p>
+      </div>
     </main>
   );
 }

@@ -11,7 +11,7 @@ export function Consent({ assistant, returnsTo, account, request, no }: { assist
     api<{ to: string }>('/api/oauth/approve', 'POST', request).then(({ to }) => window.location.assign(to), e => (setProblem(e.message), setBusy(false)));
   };
   return (
-    <main className="mx-auto max-w-md px-4 py-10">
+    <>
       <h1 className="text-4xl">Let {assistant} order for you?</h1>
       <p className="mt-4 text-ink-soft">You are logged in as {account}. Next, you go to <strong className="text-ink">{returnsTo}</strong>. Stop here if you didn’t start this yourself.</p>
       <ul className="mt-6 list-disc space-y-2 pl-5">
@@ -25,6 +25,6 @@ export function Consent({ assistant, returnsTo, account, request, no }: { assist
         <a className="btn-quiet" href={no}>Don’t allow</a>
       </div>
       <p className="mt-6 text-ink-soft">You can remove this connection on your profile page at any time.</p>
-    </main>
+    </>
   );
 }
