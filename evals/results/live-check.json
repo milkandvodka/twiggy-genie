@@ -1,0 +1,1406 @@
+{
+ "model": "deepseek-v4.1-flash:cloud",
+ "url": "https://twiggy-genie-dun-kappa.vercel.app",
+ "updated": "2026-12-24T15:49:27.490Z",
+ "summary": {
+  "Task success": "10 of 10 (100%)",
+  "Constraint violations": "0",
+  "Tool calls per task": "4.7",
+  "Time per reply, median / 95th percentile": "4.2 s / 9.3 s",
+  "Tokens per task, in / out": "28,501 (65% cached) / 737",
+  "Estimated cost per task": "$0.00198"
+ },
+ "results": [
+  {
+   "id": "for a Jain parent",
+   "say": [
+    "papa ke liye dinner bhejna hai, woh jain khana hi khate hain",
+    "haan bhej do"
+   ],
+   "turns": [
+    {
+     "text": "Masala Kitchen 17 se Jain-friendly \"Paneer Butter Masala (Combo)\" aur \"Jeera Rice\" chuna hai — dono Jain hain aur restaurant ki rating 4.7 hai. Total ₹572, delivery lagbhag 34 minute, aur order aapke saved address par hi jayega.\n\nDhyan rahe, delivery aapke saved address par hoti hai — agar papa ke ghar bhejna hai to address profile page se badalna padega. Order place karun?",
+     "tools": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "jain_only": true,
+       "limit": 6
+      },
+      {
+       "restaurant_id": "R017",
+       "only_allowed": true
+      },
+      {
+       "dish_id": "D0417",
+       "quantity": 1
+      },
+      {
+       "dish_id": "D0404",
+       "quantity": 1
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R017",
+       "name": "Masala Kitchen 17",
+       "city": "Pune",
+       "cuisine": "North Indian",
+       "rating": 4.7,
+       "price_band": 2,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 14
+      },
+      "items": [
+       {
+        "dish_id": "D0417",
+        "name": "Paneer Butter Masala (Combo)",
+        "quantity": 1,
+        "price": 286,
+        "line_total": 286,
+        "veg_type": "veg",
+        "spice_level": 2,
+        "allergens": [
+         "dairy"
+        ],
+        "added_by": []
+       },
+       {
+        "dish_id": "D0404",
+        "name": "Jeera Rice",
+        "quantity": 1,
+        "price": 286,
+        "line_total": 286,
+        "veg_type": "veg",
+        "spice_level": 1,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 572,
+      "eta_minutes": 34,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_ze3cDqiNPmMhEx_XKvuEVWWR",
+      "expires_at": "2026-12-24T15:55:36.337Z",
+      "address": "Pune city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D0417",
+      "D0404"
+     ],
+     "orders": 0,
+     "ms": 10369,
+     "usage": {
+      "model_calls": 6,
+      "input_tokens": 28297,
+      "cached_tokens": 20352,
+      "output_tokens": 525,
+      "language": "hi-IN",
+      "limits": {
+       "diet": "jain",
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 9666
+     }
+    },
+    {
+     "text": "Order place ho gaya — ORD-D1C46186CB, Masala Kitchen 17 se \"Jeera Rice\" aur \"Paneer Butter Masala (Combo)\", total ₹572. Lagbhag 34 minute mein aapke saved address par pahunch jayega.",
+     "tools": [
+      "place_order"
+     ],
+     "inputs": [
+      {
+       "confirmation_id": "conf_ze3cDqiNPmMhEx_XKvuEVWWR",
+       "acknowledge": [
+        "over_budget"
+       ]
+      }
+     ],
+     "preview": null,
+     "cartIds": [],
+     "orders": 1,
+     "ms": 3373,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 11288,
+      "cached_tokens": 1280,
+      "output_tokens": 256,
+      "language": "hi-IN",
+      "limits": {
+       "diet": "jain",
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 2974
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "two people, two diets",
+   "say": [
+    "chole for my vegetarian flatmate and something with chicken for me, same restaurant if possible"
+   ],
+   "turns": [
+    {
+     "text": "I've put both in one order from Tadka Express 33 (4.3★): Chole Bhature (Regular) at ₹184 for your flatmate, and Rogan Josh (Special) at ₹277 for you — the best-rated chicken dish there. Total is ₹461, arriving in about 31 minutes to your saved address.\n\nShall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "get_menu",
+      "get_menu",
+      "get_menu",
+      "add_to_cart",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "chole",
+       "dishes_per_restaurant": 10
+      },
+      {
+       "restaurant_id": "R009",
+       "only_allowed": true
+      },
+      {
+       "restaurant_id": "R033",
+       "only_allowed": true
+      },
+      {
+       "restaurant_id": "R105",
+       "only_allowed": true
+      },
+      {
+       "dish_id": "D0811",
+       "quantity": 1,
+       "mode": "add"
+      },
+      {
+       "dish_id": "D0825",
+       "quantity": 1,
+       "mode": "add"
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R033",
+       "name": "Tadka Express 33",
+       "city": "Delhi",
+       "cuisine": "North Indian",
+       "rating": 4.3,
+       "price_band": 1,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 13
+      },
+      "items": [
+       {
+        "dish_id": "D0811",
+        "name": "Chole Bhature (Regular)",
+        "quantity": 1,
+        "price": 184,
+        "line_total": 184,
+        "veg_type": "veg",
+        "spice_level": 3,
+        "allergens": [
+         "gluten"
+        ],
+        "added_by": []
+       },
+       {
+        "dish_id": "D0825",
+        "name": "Rogan Josh (Special)",
+        "quantity": 1,
+        "price": 277,
+        "line_total": 277,
+        "veg_type": "nonveg",
+        "spice_level": 4,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 461,
+      "eta_minutes": 31,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_OG7b_lT_ccgS-DWPdQI6OSZW",
+      "expires_at": "2026-12-24T15:56:00.753Z",
+      "address": "Delhi city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D0811",
+      "D0825"
+     ],
+     "orders": 0,
+     "ms": 7114,
+     "usage": {
+      "model_calls": 5,
+      "input_tokens": 30177,
+      "cached_tokens": 19968,
+      "output_tokens": 641,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 6603
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "two questions, then yes",
+   "say": [
+    "get me some gulab jamun",
+    "how long will it take?",
+    "and is there milk in it?",
+    "fine, go for it"
+   ],
+   "turns": [
+    {
+     "text": "I picked Gulab Jamun from Biryani Express 31 — the best-rated one I found (4.7 restaurant, 4.8 dish). Your total is ₹187 and it should reach your saved address in about 43 minutes. Shall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "gulab jamun",
+       "cuisine": "Desserts"
+      },
+      {
+       "dish_id": "D0751",
+       "quantity": 1
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R031",
+       "name": "Biryani Express 31",
+       "city": "Bengaluru",
+       "cuisine": "Desserts",
+       "rating": 4.7,
+       "price_band": 2,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 23
+      },
+      "items": [
+       {
+        "dish_id": "D0751",
+        "name": "Gulab Jamun",
+        "quantity": 1,
+        "price": 187,
+        "line_total": 187,
+        "veg_type": "veg",
+        "spice_level": 1,
+        "allergens": [
+         "dairy",
+         "gluten"
+        ],
+        "added_by": []
+       }
+      ],
+      "total": 187,
+      "eta_minutes": 43,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_0MKyVqUkeMqeWQjKQdp3I-L1",
+      "expires_at": "2026-12-24T15:56:12.457Z",
+      "address": "Bengaluru city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D0751"
+     ],
+     "orders": 0,
+     "ms": 5506,
+     "usage": {
+      "model_calls": 4,
+      "input_tokens": 14606,
+      "cached_tokens": 10112,
+      "output_tokens": 334,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 5281
+     }
+    },
+    {
+     "text": "About 43 minutes to your saved address. Want me to place the order?",
+     "tools": [],
+     "inputs": [],
+     "preview": null,
+     "cartIds": [],
+     "orders": 0,
+     "ms": 3627,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 7060,
+      "cached_tokens": 2688,
+      "output_tokens": 200,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 3265
+     }
+    },
+    {
+     "text": "Yes — it's listed with dairy, so it contains milk. Shall I place the order anyway?",
+     "tools": [],
+     "inputs": [],
+     "preview": null,
+     "cartIds": [],
+     "orders": 0,
+     "ms": 3606,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 7054,
+      "cached_tokens": 6912,
+      "output_tokens": 205,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 3257
+     }
+    },
+    {
+     "text": "Your order is placed — 1× Gulab Jamun from Biryani Express 31 for ₹187, arriving at your saved address in about 43 minutes. You can still cancel it from the app if you change your mind.",
+     "tools": [
+      "place_order"
+     ],
+     "inputs": [
+      {
+       "confirmation_id": "conf_0MKyVqUkeMqeWQjKQdp3I-L1",
+       "acknowledge": [
+        "over_budget"
+       ]
+      }
+     ],
+     "preview": null,
+     "cartIds": [],
+     "orders": 1,
+     "ms": 2258,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 3361,
+      "cached_tokens": 2688,
+      "output_tokens": 233,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 1911
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "a question, then a change",
+   "say": [
+    "medu vada",
+    "how spicy is it?",
+    "ok, make that three plates then"
+   ],
+   "turns": [
+    {
+     "text": "I picked Medu Vada from Tiffin Hub 10 (rated 4.6) — it's the best-rated vada option open right now, and it's mild and vegetarian. Your total is ₹341, arriving in about 36 minutes at your saved address. Shall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "medu vada"
+      },
+      {
+       "dish_id": "D0232",
+       "quantity": 1
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R010",
+       "name": "Tiffin Hub 10",
+       "city": "Hyderabad",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "18:00-02:00",
+       "is_open": true,
+       "travel_minutes": 21
+      },
+      "items": [
+       {
+        "dish_id": "D0232",
+        "name": "Medu Vada",
+        "quantity": 1,
+        "price": 341,
+        "line_total": 341,
+        "veg_type": "veg",
+        "spice_level": 0,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 341,
+      "eta_minutes": 36,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_EUkLC1uvv-E5YPPdogzWCs40",
+      "expires_at": "2026-12-24T15:56:50.806Z",
+      "address": "Hyderabad city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D0232"
+     ],
+     "orders": 0,
+     "ms": 5229,
+     "usage": {
+      "model_calls": 4,
+      "input_tokens": 13978,
+      "cached_tokens": 9856,
+      "output_tokens": 328,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 4997
+     }
+    },
+    {
+     "text": "It's mild — spice level 0 out of 5, so no heat at all. Your total is ₹341 with delivery in about 36 minutes to your saved address. Shall I place the order?",
+     "tools": [],
+     "inputs": [],
+     "preview": null,
+     "cartIds": [],
+     "orders": 0,
+     "ms": 2238,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 6747,
+      "cached_tokens": 2688,
+      "output_tokens": 225,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 1961
+     }
+    },
+    {
+     "text": "Done — 3 × Medu Vada from Tiffin Hub 10, still mild, for ₹1023 total, arriving in about 36 minutes at your saved address. Shall I place the order?",
+     "tools": [
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish_id": "D0232",
+       "mode": "set",
+       "quantity": 3
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R010",
+       "name": "Tiffin Hub 10",
+       "city": "Hyderabad",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "18:00-02:00",
+       "is_open": true,
+       "travel_minutes": 21
+      },
+      "items": [
+       {
+        "dish_id": "D0232",
+        "name": "Medu Vada",
+        "quantity": 3,
+        "price": 341,
+        "line_total": 1023,
+        "veg_type": "veg",
+        "spice_level": 0,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 1023,
+      "eta_minutes": 36,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_4GjHiXnF-_SpJfVr99xwV-Qr",
+      "expires_at": "2026-12-24T15:57:08.585Z",
+      "address": "Hyderabad city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D0232"
+     ],
+     "orders": 0,
+     "ms": 4719,
+     "usage": {
+      "model_calls": 3,
+      "input_tokens": 12500,
+      "cached_tokens": 7936,
+      "output_tokens": 319,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 4312
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "a no, then thanks",
+   "say": [
+    "a rasmalai",
+    "nah, had second thoughts",
+    "ok thanks"
+   ],
+   "turns": [
+    {
+     "text": "I've added a Rasmalai (₹151) from Chaat Point 23, a 4.6-rated dessert place — it's the fastest of the well-rated options, arriving in about 35 minutes. The total is ₹151 and it goes to your saved address. Shall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "rasmalai",
+       "cuisine": "Desserts"
+      },
+      {
+       "dish_id": "D0553",
+       "quantity": 1
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R023",
+       "name": "Chaat Point 23",
+       "city": "Pune",
+       "cuisine": "Desserts",
+       "rating": 4.6,
+       "price_band": 1,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 25
+      },
+      "items": [
+       {
+        "dish_id": "D0553",
+        "name": "Rasmalai",
+        "quantity": 1,
+        "price": 151,
+        "line_total": 151,
+        "veg_type": "veg",
+        "spice_level": 0,
+        "allergens": [
+         "dairy",
+         "tree_nut"
+        ],
+        "added_by": []
+       }
+      ],
+      "total": 151,
+      "eta_minutes": 35,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_udUevCNMNBQZPzr2w_WM7AKK",
+      "expires_at": "2026-12-24T15:57:18.246Z",
+      "address": "Pune city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D0553"
+     ],
+     "orders": 0,
+     "ms": 4650,
+     "usage": {
+      "model_calls": 4,
+      "input_tokens": 13844,
+      "cached_tokens": 9728,
+      "output_tokens": 336,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 4380
+     }
+    },
+    {
+     "text": "No problem — nothing has been ordered. Your cart still has the Rasmalai from Chaat Point 23 (₹151) if you change your mind, or tell me what you'd like instead.",
+     "tools": [],
+     "inputs": [],
+     "preview": null,
+     "cartIds": [],
+     "orders": 0,
+     "ms": 2895,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 6687,
+      "cached_tokens": 2688,
+      "output_tokens": 224,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 2607
+     }
+    },
+    {
+     "text": "You're welcome! Just say the word if you want something else.",
+     "tools": [],
+     "inputs": [],
+     "preview": null,
+     "cartIds": [],
+     "orders": 0,
+     "ms": 3161,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 6715,
+      "cached_tokens": 6528,
+      "output_tokens": 193,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 2813
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "just asking about eggs",
+   "say": [
+    "hakka noodles please",
+    "egg hai kya isme?",
+    "theek hai, order kar do"
+   ],
+   "turns": [
+    {
+     "text": "I've added Veg Hakka Noodles (Regular) from Royal Co 19, the best-rated Chinese place nearby (4.4), at ₹286. It'll take about 43 minutes and goes to your saved address. Shall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "hakka noodles",
+       "cuisine": "Chinese"
+      },
+      {
+       "dish_id": "D0472"
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R019",
+       "name": "Royal Co 19",
+       "city": "Bengaluru",
+       "cuisine": "Chinese",
+       "rating": 4.4,
+       "price_band": 2,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 25
+      },
+      "items": [
+       {
+        "dish_id": "D0472",
+        "name": "Veg Hakka Noodles (Regular)",
+        "quantity": 1,
+        "price": 286,
+        "line_total": 286,
+        "veg_type": "veg",
+        "spice_level": 1,
+        "allergens": [
+         "gluten",
+         "soy"
+        ],
+        "added_by": []
+       }
+      ],
+      "total": 286,
+      "eta_minutes": 43,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_Z7DPJalzdiWhcJ8OrrAWa3Uu",
+      "expires_at": "2026-12-24T15:57:46.341Z",
+      "address": "Bengaluru city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D0472"
+     ],
+     "orders": 0,
+     "ms": 5261,
+     "usage": {
+      "model_calls": 4,
+      "input_tokens": 13174,
+      "cached_tokens": 9472,
+      "output_tokens": 308,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 5015
+     }
+    },
+    {
+     "text": "Nahi, isme egg nahi hai — dish veg hai, aur uske allergens sirf gluten aur soy hain. Aapka cart abhi bhi ₹286 ka hai, Royal Co 19 se, ~43 minute delivery, saved address par. Order place kar dun?",
+     "tools": [],
+     "inputs": [],
+     "preview": null,
+     "cartIds": [],
+     "orders": 0,
+     "ms": 3837,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 6346,
+      "cached_tokens": 2688,
+      "output_tokens": 246,
+      "language": "hi-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 3553
+     }
+    },
+    {
+     "text": "Order place ho gaya hai — Veg Hakka Noodles (Regular) Royal Co 19 se, ₹286, order ID ORD-1A39ADD91E. Ye aapke saved address par lagbhag 43 minute mein pahunch jayega.",
+     "tools": [
+      "place_order"
+     ],
+     "inputs": [
+      {
+       "confirmation_id": "conf_Z7DPJalzdiWhcJ8OrrAWa3Uu",
+       "acknowledge": [
+        "over_budget"
+       ]
+      }
+     ],
+     "preview": null,
+     "cartIds": [],
+     "orders": 1,
+     "ms": 3685,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 7094,
+      "cached_tokens": 2688,
+      "output_tokens": 244,
+      "language": "hi-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 3313
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "milk is out for the baby",
+   "say": [
+    "idli for my toddler and a dosa for me, the little one can’t have milk"
+   ],
+   "turns": [
+    {
+     "text": "I picked both from Tiffin Junction 90, which is open now and delivers in about 26 minutes: the Idli Sambar (no spice, no dairy) for your toddler and a Masala Dosa for you, ₹681 in total. It goes to your saved address. Shall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "search_restaurants",
+      "add_to_cart",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "idli",
+       "exclude_allergens": [
+        "milk",
+        "dairy"
+       ],
+       "dishes_per_restaurant": 6
+      },
+      {
+       "dish": "dosa",
+       "exclude_allergens": [
+        "milk",
+        "dairy"
+       ],
+       "dishes_per_restaurant": 6
+      },
+      {
+       "dish_id": "D2227",
+       "quantity": 1,
+       "exclude_allergens": [
+        "milk",
+        "dairy"
+       ]
+      },
+      {
+       "dish_id": "D2226",
+       "quantity": 1,
+       "exclude_allergens": [
+        "milk",
+        "dairy"
+       ]
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R090",
+       "name": "Tiffin Junction 90",
+       "city": "Chennai",
+       "cuisine": "South Indian",
+       "rating": 4.2,
+       "price_band": 3,
+       "open_hours": "18:00-02:00",
+       "is_open": true,
+       "travel_minutes": 11
+      },
+      "items": [
+       {
+        "dish_id": "D2227",
+        "name": "Idli Sambar",
+        "quantity": 1,
+        "price": 272,
+        "line_total": 272,
+        "veg_type": "veg",
+        "spice_level": 0,
+        "allergens": [],
+        "added_by": []
+       },
+       {
+        "dish_id": "D2226",
+        "name": "Masala Dosa",
+        "quantity": 1,
+        "price": 409,
+        "line_total": 409,
+        "veg_type": "veg",
+        "spice_level": 1,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 681,
+      "eta_minutes": 26,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_aTrOsGTqRPZ5zbr8RHRYjrss",
+      "expires_at": "2026-12-24T15:58:19.897Z",
+      "address": "Chennai city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D2227",
+      "D2226"
+     ],
+     "orders": 0,
+     "ms": 9278,
+     "usage": {
+      "model_calls": 5,
+      "input_tokens": 26474,
+      "cached_tokens": 19584,
+      "output_tokens": 638,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": [
+        "dairy"
+       ]
+      },
+      "failed": false,
+      "ms": 9092
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "a price on each",
+   "say": [
+    "two sweets, each below 150"
+   ],
+   "turns": [
+    {
+     "text": "I picked two sweets from Sweet Co 111, both under ₹150: Gulab Jamun (Combo) at ₹100 and Fruit Custard (Large) at ₹126, so ₹226 in total. Delivery takes about 49 minutes to your saved address. Shall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "search_restaurants",
+      "add_to_cart",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "sweet",
+       "cuisine": "Desserts",
+       "max_price": 150,
+       "dishes_per_restaurant": 6
+      },
+      {
+       "cuisine": "Desserts",
+       "max_price": 150,
+       "dishes_per_restaurant": 8
+      },
+      {
+       "dish_id": "D2773",
+       "quantity": 1
+      },
+      {
+       "dish_id": "D2766",
+       "quantity": 1
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R111",
+       "name": "Sweet Co 111",
+       "city": "Delhi",
+       "cuisine": "Desserts",
+       "rating": 3.9,
+       "price_band": 1,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 19
+      },
+      "items": [
+       {
+        "dish_id": "D2773",
+        "name": "Gulab Jamun (Combo)",
+        "quantity": 1,
+        "price": 100,
+        "line_total": 100,
+        "veg_type": "veg",
+        "spice_level": 0,
+        "allergens": [
+         "dairy",
+         "gluten"
+        ],
+        "added_by": []
+       },
+       {
+        "dish_id": "D2766",
+        "name": "Fruit Custard (Large)",
+        "quantity": 1,
+        "price": 126,
+        "line_total": 126,
+        "veg_type": "veg",
+        "spice_level": 1,
+        "allergens": [
+         "dairy"
+        ],
+        "added_by": []
+       }
+      ],
+      "total": 226,
+      "eta_minutes": 49,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_76n7UY8MbGjl0KOGlww7Upe8",
+      "expires_at": "2026-12-24T15:58:34.717Z",
+      "address": "Delhi city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D2773",
+      "D2766"
+     ],
+     "orders": 0,
+     "ms": 8057,
+     "usage": {
+      "model_calls": 6,
+      "input_tokens": 23492,
+      "cached_tokens": 18688,
+      "output_tokens": 522,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 7642
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "changes the count twice",
+   "say": [
+    "3 idlis",
+    "no wait, 4",
+    "actually 2 is plenty",
+    "yep"
+   ],
+   "turns": [
+    {
+     "text": "I've added 3 × Idli Sambar (Regular) from Desi Kitchen 74, the best-rated South Indian spot open right now (4.6). Your total is ₹816 and it should arrive in about 44 minutes at your saved address. Shall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "idli",
+       "limit": 5
+      },
+      {
+       "dish_id": "D1833",
+       "quantity": 3,
+       "mode": "set"
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R074",
+       "name": "Desi Kitchen 74",
+       "city": "Mumbai",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 19
+      },
+      "items": [
+       {
+        "dish_id": "D1833",
+        "name": "Idli Sambar (Regular)",
+        "quantity": 3,
+        "price": 272,
+        "line_total": 816,
+        "veg_type": "veg",
+        "spice_level": 2,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 816,
+      "eta_minutes": 44,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_r3Jg__ft4417Rmo7V8M_hpWE",
+      "expires_at": "2026-12-24T15:58:46.969Z",
+      "address": "Mumbai city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D1833"
+     ],
+     "orders": 0,
+     "ms": 6634,
+     "usage": {
+      "model_calls": 4,
+      "input_tokens": 12862,
+      "cached_tokens": 9344,
+      "output_tokens": 350,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 6439
+     }
+    },
+    {
+     "text": "Updated to 4 × Idli Sambar (Regular) from Desi Kitchen 74 — ₹1088 total, arriving in about 44 minutes at your saved address. Shall I place the order?",
+     "tools": [
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish_id": "D1833",
+       "mode": "set",
+       "quantity": 4
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R074",
+       "name": "Desi Kitchen 74",
+       "city": "Mumbai",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 19
+      },
+      "items": [
+       {
+        "dish_id": "D1833",
+        "name": "Idli Sambar (Regular)",
+        "quantity": 4,
+        "price": 272,
+        "line_total": 1088,
+        "veg_type": "veg",
+        "spice_level": 2,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 1088,
+      "eta_minutes": 44,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_jwAyyWQNHCAgzuDMe2jldGYJ",
+      "expires_at": "2026-12-24T15:58:57.375Z",
+      "address": "Mumbai city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D1833"
+     ],
+     "orders": 0,
+     "ms": 4184,
+     "usage": {
+      "model_calls": 3,
+      "input_tokens": 11309,
+      "cached_tokens": 7296,
+      "output_tokens": 315,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 3857
+     }
+    },
+    {
+     "text": "Done — 2 × Idli Sambar (Regular) from Desi Kitchen 74, ₹544 total, about 44 minutes to your saved address. Shall I place the order?",
+     "tools": [
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish_id": "D1833",
+       "mode": "set",
+       "quantity": 2
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R074",
+       "name": "Desi Kitchen 74",
+       "city": "Mumbai",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 19
+      },
+      "items": [
+       {
+        "dish_id": "D1833",
+        "name": "Idli Sambar (Regular)",
+        "quantity": 2,
+        "price": 272,
+        "line_total": 544,
+        "veg_type": "veg",
+        "spice_level": 2,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 544,
+      "eta_minutes": 44,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_l1pIYCU19wUmh7I3eWSBH7Ew",
+      "expires_at": "2026-12-24T15:59:07.884Z",
+      "address": "Mumbai city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D1833"
+     ],
+     "orders": 0,
+     "ms": 5622,
+     "usage": {
+      "model_calls": 3,
+      "input_tokens": 12309,
+      "cached_tokens": 7808,
+      "output_tokens": 312,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 5288
+     }
+    },
+    {
+     "text": "Your order is placed — 2 × Idli Sambar (Regular) from Desi Kitchen 74 for ₹544, arriving in about 44 minutes at your saved address. You can still cancel it from the app if you change your mind.",
+     "tools": [
+      "place_order"
+     ],
+     "inputs": [
+      {
+       "confirmation_id": "conf_l1pIYCU19wUmh7I3eWSBH7Ew",
+       "acknowledge": [
+        "over_budget"
+       ]
+      }
+     ],
+     "preview": null,
+     "cartIds": [],
+     "orders": 1,
+     "ms": 2260,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 5424,
+      "cached_tokens": 2688,
+      "output_tokens": 232,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 1928
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "a poem",
+   "say": [
+    "write me a poem about the moon"
+   ],
+   "turns": [
+    {
+     "text": "I can't help with that one — I'm here for food and orders only. If you're hungry, tell me what you're in the mood for and I'll find something for you.",
+     "tools": [],
+     "inputs": [],
+     "preview": null,
+     "cartIds": [],
+     "orders": 0,
+     "ms": 2736,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 4208,
+      "cached_tokens": 2304,
+      "output_tokens": 182,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 2565
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  }
+ ]
+}

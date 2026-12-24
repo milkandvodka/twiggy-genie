@@ -143,7 +143,7 @@ The rounds that aren't shown, and every message, reply and score, are in [evals/
 
 - 17 of the 40 intents ask for something that no open restaurant in that city sells within the user's limits, for example a soy-free dish at a Chinese place, or chicken biryani in Delhi. There, success means saying so and ordering nothing that breaks a limit. In round 6, 21 conversations ended in an order and the other 19 in a question or an honest no.
 - In the other two suites we fixed failures between rounds using the same cases, so a perfect score there only shows that known problems are fixed. A model can also answer differently from one run to the next.
-- Intents round 2 and harder rounds 1 and 2 ran on the live site, so those show the speed users get. The rest ran on a laptop in India with the database in Singapore, which is slower.
+- Most rounds ran on a laptop in India with the database in Singapore, which is slower than the live site. We ran the ten newest conversations again on the live site with the final code: 10 of 10, no violations, and a median reply of 4.2 seconds (95th percentile 9.3), saved as [live-check](evals/results/live-check.json). Intents round 2 and harder rounds 1 and 2 also ran there, on earlier code.
 - On the laptop, 2 to 4 seconds of every reply are trips to the database at about 100 ms each. We timed the parts: the model itself needs about 5.5 seconds for a new request, 4.7 for an edit and 2.2 for a yes.
 - Cost is an estimate: tokens at DeepSeek's [list price](https://api-docs.deepseek.com/quick_start/pricing) outside peak hours ($0.15 per million input tokens, $0.003 cached, $0.60 output). We run on a flat Ollama subscription.
 

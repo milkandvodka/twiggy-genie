@@ -129,7 +129,7 @@ Leaving the descriptions out was a choice over filtering them. A filter has to r
 
 The browser records and plays. It stops recording by itself after a pause. Azure Speech turns the recording into text, with the dish names from the menus as hints so that "dabeli" is understood, and the text goes to Genie like any typed message. The agent is told that its reply will be heard, so it writes one without symbols or lists. Sarvam speaks it in the language the reader found, because its voices are made for Indian languages and mixed Hindi and English.
 
-Both services are called from the server, so their keys stay there, and `voice_usage` counts calls against daily limits per person and for everyone. When the speaking limit is used up, the browser's own voice takes over. Only someone who spoke gets a spoken answer.
+Both services are called from the server, so their keys stay there, and `voice_usage` counts calls against daily limits per person and for everyone. Only someone who spoke gets a spoken answer, and the reply is always on the screen as text too. If the speaking limit or Sarvam's credits run out, the browser's own voice takes over and the reason goes to the server log. If Azure is busy, the server sends the same recording once more, so the user doesn't have to repeat it. Sarvam never gets a second try, because every call costs credits.
 
 ## Data model
 
