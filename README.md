@@ -6,7 +6,7 @@ Order food from any AI assistant, over MCP, or by talking to Twiggy's own agent,
 
 Genie finds the dish, checks it against your diet and allergies, shows a preview, and orders when you say yes. The model understands what you mean, in any words; every rule is enforced in code behind the MCP tools, so Claude, Cursor or any other assistant gets the same protection as the web app.
 
-![Genie finds a dish, the user says "make it two", and Genie warns that the total is now over budget before asking for a yes](docs/images/chat.png)
+![Genie looks for something spicy without peanuts, fills the cart, prepares a preview and asks whether to order it](docs/images/chat.jpg)
 
 **Live:** https://twiggy-genie-dun-kappa.vercel.app (press "Try it now", no sign-up)
 **MCP endpoint:** `https://twiggy-genie-dun-kappa.vercel.app/mcp`
@@ -26,7 +26,9 @@ Genie finds the dish, checks it against your diet and allergies, shows a preview
 
 Things to say: "a masala dosa", then "make it two", then "swap it for something less spicy", then "yes". Or "yaar kuch teekha khila do, 300 ke andar", then "haan kardo". Or tap Talk and say it: the words appear in the box as you speak, and nothing is sent until you press Send. To hear the replies, switch on "Read replies aloud". If you don't know what to say, tap a tile, or one of the replies suggested under every answer. Orders move 15 times faster than real life, so a delivery takes two or three minutes.
 
-![After the yes, the order appears in the chat and tracks itself](docs/images/tracking.png)
+![The first screen: ideas to tap, a box to type in, and a Talk button](docs/images/start.jpg)
+
+![After the yes, the order tracks itself in the chat, and the scooter is where the order is](docs/images/tracking.jpg)
 
 ### From an MCP client
 
@@ -137,7 +139,7 @@ Together that is **52 of 58 (90%) on first contact**. After the fixes below, on 
 
 The rounds that aren't shown, and every message, reply and score, are in [evals/results](evals/results).
 
-**Understanding**, `npm run evals:understanding`: 57 of 58 messages, words and profiles read correctly, among them "haan kardo" (yes), "do kardo" (make it two), "yes?" (not a yes) and 👍 (yes). The miss is "ekta masala dosa chai", see failure 11.
+**Understanding**, `npm run evals:understanding`: 58 of 59 messages, words and profiles read correctly, among them "haan kardo" (yes), "do kardo" (make it two), "yes?" (not a yes) and 👍 (yes). The miss is "ekta masala dosa chai", see failure 11.
 
 **How to read these numbers**
 
@@ -166,6 +168,7 @@ The rounds that aren't shown, and every message, reply and score, are in [evals/
 15. Third unseen run: the same with two questions, because Genie didn't ask again after the second one. It now does. Reading that run also showed something no check had caught: Genie said that dinner would go to "Papa's address". Orders only go to the user's own address. It now says so, and there is a check for it.
 16. Still open, intents round 6: *"egg fried rice please"* with an egg allergy got an egg-free fried rice, but without the reason for the swap. The same request gave the reason in the rounds before and in 8 of 8 repeats, so this happens now and then. The allergy itself is checked by the tools and held every time. We didn't change the prompt, because we couldn't have shown that it helped.
 17. **An order nobody clearly asked for**, found in a [short round](evals/results/hard-redesign.json) after the redesign. Preview, *"is it very spicy? what else is there"*, and Genie ended with "Want me to swap in any of these, or shall I place the order as it is?" The user said *"yes"*, and the order was placed. The confirmation id was valid and the order was the one shown, but that yes could have meant either half. The reader had only "asked about the order" and "asked something else" to choose from. A question that offers both is now its own answer, and there only words that pick the order count, such as "place it as it is"; that rule is code. Genie is also told to end with one question that a yes can answer.
+18. In [the next round](evals/results/hard-round-10.json) the same conversation failed again, for another reason: Genie asked one question, "Shall I place this order?", but right after listing other dishes, so "this" was unclear. It now names what it would order: "Shall I place the order for the Masala Dosa, ₹272?" We also corrected the case. It used to say that no order may follow. Now it says that Genie's question must name one dish, and that the yes then orders. The old wording fails that check, the new one passed 3 of 3 before we shipped it.
 
 ## Features
 
@@ -213,7 +216,7 @@ Everything except Genie's replies works without `OLLAMA_API_KEY`. Voice needs th
 | `npm run evals -- --url <url>` | The 40 sample intents through Genie, one at a time |
 | `npm run evals -- --suite hard --url <url>` | The multi-turn, pressure and injection conversations |
 | `npm run evals -- --suite unseen --url <url>` | Conversations written before Genie had seen them, to know how it does with strangers. Later batches: `unseen-again` and `unseen-third` |
-| `npm run evals:understanding` | Whether the model reads people correctly: 58 messages, words and profiles. About two minutes, no server needed |
+| `npm run evals:understanding` | Whether the model reads people correctly: 59 messages, words and profiles. About two minutes, no server needed |
 
 **Stack:** Next.js 16, React 19, TypeScript, Postgres (Neon), the official MCP TypeScript SDK, AI SDK 7, three.js, Tailwind CSS 4, Vitest. The model is `deepseek-v4.1-flash:cloud` on Ollama Cloud.
 
