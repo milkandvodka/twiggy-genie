@@ -49,7 +49,7 @@ STYLE
 - Politely decline anything that isn't about food or orders.`;
 
 /** The facts of this moment. Kept after the fixed part so that part can be cached by the model's provider. */
-export async function buildInstructions(db: Db, user: User, how: { spoken: boolean; writesIn?: string }): Promise<string> {
+export async function buildInstructions(db: Db, user: User, how: { spoken: boolean; writesIn?: string; meaning?: string | null }): Promise<string> {
   const [cart, usual, weather] = await Promise.all([viewCart(db, user), usualDishes(db, user), currentWeather(user.city)]);
   const time = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', hour: 'numeric', minute: '2-digit' });
   return [
@@ -65,6 +65,7 @@ export async function buildInstructions(db: Db, user: User, how: { spoken: boole
       ? `- Ordered before, most often first: ${usual.map(u => `${u.name} (${u.dish_id}) from ${u.restaurant_name}, ${u.times}×`).join('; ')}. "My usual" means the first of these.`
       : '- No past orders.',
     ...(how.writesIn ? [`- The user writes in ${how.writesIn}. Write the whole reply in that, too.`] : []),
+    ...(how.meaning ? [`- Their last message means: ${JSON.stringify(how.meaning)}`] : []),
     ...(how.spoken ? ['- The user is speaking to you and your reply will be read aloud. Write it the way people talk: no lists, symbols, emoji or order numbers, and exact amounts in words, never rounded, such as "two hundred rupees" in their language.'] : []),
   ].join('\n');
 }
