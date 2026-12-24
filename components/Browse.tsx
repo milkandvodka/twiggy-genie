@@ -1,58 +1,87 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { announceChange, api, useApi } from '@/lib/client';
 import type { Menu, SearchResult } from '@/lib/schemas';
-import { DishRow } from './DishRow';
+import { DishCard, Dishes } from './DishCard';
+import { tellGenie } from './genie-state';
+import { Search } from './icons';
+import { DishImage } from './marks';
 
-const CUISINES = ['Biryani', 'Chinese', 'Desserts', 'Healthy', 'North Indian', 'Seafood', 'South Indian', 'Street Food'];
+/** What each kitchen is best known by, for its picture. */
+const CUISINES = [['', 'Everything', 'Veg Thali'], ['Biryani', 'Biryani', 'Hyderabadi Chicken Biryani'], ['South Indian', 'South Indian', 'Masala Dosa'], ['North Indian', 'North Indian', 'Dal Makhani'],
+  ['Street Food', 'Street food', 'Pani Puri'], ['Chinese', 'Chinese', 'Veg Hakka Noodles'], ['Seafood', 'Seafood', 'Prawn Curry'], ['Healthy', 'Healthy', 'Quinoa Salad'], ['Desserts', 'Desserts', 'Gulab Jamun']];
+const PRICES = [['', 'Any price'], ['200', 'Under ₹200'], ['300', 'Under ₹300'], ['500', 'Under ₹500']];
+const TIMES = [['', 'Any time'], ['20', 'In 20 min'], ['30', 'In 30 min'], ['45', 'In 45 min']];
+const RATINGS = [['', 'Any rating'], ['3.5', 'Rated 3.5+'], ['4', 'Rated 4+'], ['4.5', 'Rated 4.5+']];
+const ORDERS = [['rating', 'Best rated'], ['price', 'Cheapest'], ['eta', 'Fastest']];
+const ALWAYS = { limit: '20', dishes_per_restaurant: '4' };
 
 export function Browse() {
-  const [query, setQuery] = useState('limit=20&dishes_per_restaurant=3');
+  const [query, setQuery] = useState(new URLSearchParams(ALWAYS).toString());
   const { data, error } = useApi<SearchResult>(`/api/restaurants?${query}`);
   const [openId, setOpenId] = useState('');
+  useEffect(() => tellGenie({ mood: 'idle', line: 'Tap Add. I check every dish', talking: false }), []);
 
   function search(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const filled = [...new FormData(e.currentTarget)].filter(([, v]) => String(v).trim()) as [string, string][];
     setOpenId('');
-    setQuery(new URLSearchParams([...filled, ['limit', '20'], ['dishes_per_restaurant', '3']]).toString());
+    setQuery(new URLSearchParams([...filled, ...Object.entries(ALWAYS)]).toString());
   }
+  // Every choice applies at once. Only the words wait for Enter or the button.
+  const changed = (e: FormEvent<HTMLFormElement>) => (e.target as HTMLInputElement).type !== 'search' && e.currentTarget.requestSubmit();
+  const pick = (name: string, label: string, options: string[][]) => (
+    <label className="min-w-0"><span className="sr-only">{label}</span>
+      <select name={name} className="min-h-11 w-full rounded-full border-2 border-line bg-white px-3 font-semibold hover:border-rani">{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+    </label>
+  );
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
-        <h1 className="text-3xl">Browse {data?.city}</h1>
-        <form onSubmit={search} className="mt-4 grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
-          <div className="col-span-2"><label className="label" htmlFor="dish">Dish</label><input className="field" id="dish" name="dish" placeholder="Paneer biryani" /></div>
-          <div className="col-span-2"><label className="label" htmlFor="cuisine">Cuisine</label>
-            <select className="field" id="cuisine" name="cuisine"><option value="">Any</option>{CUISINES.map(c => <option key={c}>{c}</option>)}</select></div>
-          <div><label className="label" htmlFor="max_price">Up to ₹</label><input className="field" id="max_price" name="max_price" type="number" min={1} inputMode="numeric" /></div>
-          <div><label className="label" htmlFor="max_eta_minutes">Within, min</label><input className="field" id="max_eta_minutes" name="max_eta_minutes" type="number" min={1} inputMode="numeric" /></div>
-          <div><label className="label" htmlFor="min_rating">Rated at least</label>
-            <select className="field" id="min_rating" name="min_rating"><option value="">Any</option><option>3.5</option><option>4</option><option>4.5</option></select></div>
-          <div><label className="label" htmlFor="sort">First</label>
-            <select className="field" id="sort" name="sort"><option value="rating">Best rated</option><option value="price">Cheapest</option><option value="eta">Fastest</option></select></div>
-          <label className="col-span-2 flex min-h-11 items-center gap-2"><input type="checkbox" name="veg_only" value="true" className="size-5 accent-leaf" />Vegetarian only</label>
-          <button className="btn-main col-span-2">Search</button>
+    <div className="relative min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8">
+        <h1 className="text-[clamp(2rem,4vw,3.2rem)]">What’s cooking in {data?.city ?? 'your city'}</h1>
+        <form onSubmit={search} onChange={changed} className="mt-4 space-y-3">
+          <div className="flex gap-2">
+            <label htmlFor="dish" className="sr-only">Dish</label>
+            <input className="field rounded-full" id="dish" name="dish" type="search" placeholder="Search a dish, like paneer biryani" />
+            <button className="btn-main shrink-0 px-5"><Search /><span className="max-sm:sr-only">Search</span></button>
+          </div>
+          <fieldset className="relative -mx-4 overflow-x-auto px-4 sm:-mx-8 sm:px-8">
+            <legend className="sr-only">Cuisine</legend>
+            <div className="flex w-max gap-2 pb-1">
+              {CUISINES.map(([value, label, dish]) => (
+                <label key={label} className="group relative flex w-28 flex-col items-center rounded-3xl border-2 border-transparent bg-white px-1 pb-2 pt-1 text-center font-semibold leading-tight transition-colors has-checked:border-rani has-checked:bg-rani-soft has-focus-visible:outline-3 has-focus-visible:outline-ink">
+                  <input type="radio" name="cuisine" value={value} defaultChecked={!value} className="sr-only" />
+                  <DishImage name={dish} className="h-16 w-full" />{label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+            {pick('max_price', 'Price', PRICES)}{pick('max_eta_minutes', 'Delivery time', TIMES)}{pick('min_rating', 'Rating', RATINGS)}{pick('sort', 'Order', ORDERS)}
+            <label className="flex min-h-11 items-center justify-center gap-2 rounded-full border-2 border-line bg-white px-3 font-semibold hover:border-rani has-checked:border-leaf has-checked:bg-leaf-soft max-md:col-span-2"><input type="checkbox" name="veg_only" value="true" className="size-5 accent-leaf" />Veg only</label>
+          </div>
         </form>
 
         {error && <p className="problem mt-6" role="alert">{error}</p>}
-        {!data && !error && <p className="mt-6 text-ink-soft" role="status">Finding what’s open near you</p>}
-        {data && (
-          <p className="mt-6 text-ink-soft" role="status">
-            {data.total_restaurants ? `${data.total_restaurants} open ${data.total_restaurants === 1 ? 'restaurant has' : 'restaurants have'} something for you.` : 'Nothing matches. Try a higher price or more time.'}
-            {data.blocked_matches.count > 0 && ` ${data.blocked_matches.count} dishes are left out because of your diet or allergies.`}
-          </p>
-        )}
-        <ul className="mt-2 divide-y divide-steel-line border-y border-steel-line">
+        <p className="mt-5 min-h-7 text-ink-soft" role="status">
+          {data && (data.total_restaurants ? `${data.total_restaurants} open ${data.total_restaurants === 1 ? 'restaurant has' : 'restaurants have'} something for you.` : 'Nothing matches. Try a higher price or more time.')}
+          {data && data.blocked_matches.count > 0 && ` ${data.blocked_matches.count} dishes are left out because of your diet or allergies.`}
+        </p>
+        <ul className="mt-3 space-y-9" aria-busy={!data && !error}>
+          {!data && !error && [1, 2].map(n => <li key={n} className="waiting h-72 rounded-3xl" />)}
           {data?.restaurants.map(r => (
-            <li key={r.id} className="py-4">
-              <h2 className="text-xl">{r.name}</h2>
-              <p className="text-ink-soft">{r.cuisine}, rated {r.rating}, {r.travel_minutes} min away, open {r.open_hours}</p>
-              {openId === r.id ? <FullMenu id={r.id} /> : <Dishes dishes={r.matching_dishes} />}
-              <button className="btn-text" aria-expanded={openId === r.id} onClick={() => setOpenId(openId === r.id ? '' : r.id)}>
-                {openId === r.id ? 'Close menu' : r.matching_dish_count > r.matching_dishes.length ? `Full menu, ${r.matching_dish_count} matches` : 'Full menu'}
-              </button>
+            <li key={r.id}>
+              <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4">
+                <div>
+                  <h2 className="text-2xl">{r.name}</h2>
+                  <p className="text-ink-soft">{r.cuisine}, rated {r.rating}, {r.travel_minutes} min away, open {r.open_hours}</p>
+                </div>
+                <button className="btn-text" aria-expanded={openId === r.id} onClick={() => setOpenId(openId === r.id ? '' : r.id)}>
+                  {openId === r.id ? 'Show less' : r.matching_dish_count > r.matching_dishes.length ? `Full menu, ${r.matching_dish_count} matches` : 'Full menu'}
+                </button>
+              </div>
+              {openId === r.id ? <FullMenu id={r.id} /> : <Choices dishes={r.matching_dishes} />}
             </li>
           ))}
         </ul>
@@ -64,10 +93,10 @@ export function Browse() {
 function FullMenu({ id }: { id: string }) {
   const { data, error } = useApi<Menu>(`/api/restaurants/${id}/menu`);
   if (error) return <p className="problem my-2" role="alert">{error}</p>;
-  return data ? <Dishes dishes={data.dishes} /> : <p className="py-2 text-ink-soft">Opening the menu</p>;
+  return data ? <Choices dishes={data.dishes} /> : <div className="waiting h-64 rounded-3xl" aria-busy="true" />;
 }
 
-function Dishes({ dishes }: { dishes: (SearchResult['restaurants'][number]['matching_dishes'][number] & { blocked_because?: string[] })[] }) {
+function Choices({ dishes }: { dishes: (SearchResult['restaurants'][number]['matching_dishes'][number] & { blocked_because?: string[] })[] }) {
   const [problem, setProblem] = useState('');
   const [elsewhere, setElsewhere] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,9 +110,9 @@ function Dishes({ dishes }: { dishes: (SearchResult['restaurants'][number]['matc
   };
   return (
     <>
-      <ul className="mt-1">{dishes.map(d => <DishRow key={d.id} dish={d} blocked={d.blocked_because} busy={busy} onAdd={() => add(d.id)} />)}</ul>
+      <Dishes>{dishes.map(d => <DishCard key={d.id} dish={d} blocked={d.blocked_because} busy={busy} onAdd={() => add(d.id)} />)}</Dishes>
       {elsewhere && (
-        <div className="my-2 rounded-lg bg-turmeric-soft p-3" role="alert">
+        <div className="pop my-3 rounded-3xl bg-marigold-soft p-4" role="alert">
           <p>Your cart is from another restaurant. One order comes from one place.</p>
           <button className="btn-text mr-5" onClick={() => add(elsewhere, true)}>Empty the cart and add this</button>
           <button className="btn-text" onClick={() => setElsewhere(null)}>Keep my cart</button>
