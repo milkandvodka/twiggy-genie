@@ -52,6 +52,10 @@ const ALIASES: Record<string, string[]> = {
   soya: ['soy'], soybean: ['soy'], soya_bean: ['soy'], tofu: ['soy'],
   shell_fish: ['shellfish'], prawn: ['shellfish'], shrimp: ['shellfish'], crab: ['shellfish'], lobster: ['shellfish'],
   crustacean: ['shellfish'], seafood: ['shellfish'],
+  doodh: ['dairy'], moongfali: ['peanut'], mungfali: ['peanut'], kaju: ['tree_nut'], badam: ['tree_nut'], anda: ['egg'], ande: ['egg'],
+  jhinga: ['shellfish'], gehu: ['gluten'],
+  दूध: ['dairy'], मूंगफली: ['peanut'], काजू: ['tree_nut'], बादाम: ['tree_nut'], अंडा: ['egg'], अंडे: ['egg'], सोया: ['soy'],
+  झींगा: ['shellfish'], गेहूं: ['gluten'], ग्लूटेन: ['gluten'],
 };
 
 export function normalizeAllergens(input: string[]): string[] {
