@@ -21,7 +21,7 @@ interface Moment {
 const ideasShape = z.object({
   ideas: z.array(z.object({
     label: z.string().max(40).describe('For a button: one fitting emoji and two to four words'),
-    message: z.string().max(120).describe('What the customer would then say to the ordering assistant, in one plain sentence'),
+    message: z.string().max(120).describe('What tapping it asks the ordering assistant for, in one plain sentence. Names the same dish, limit or speed as the label'),
     search: searchInput.pick({ dish: true, cuisine: true, max_price: true, min_spice: true, max_spice: true, sort: true }).partial()
       .describe('A search that finds it. dish holds only words from the menu names'),
   })).min(4).max(8),
@@ -58,14 +58,10 @@ async function menuNames(db: Db, user: User): Promise<string[]> {
 /** The model has the ideas; a real search decides which of them this user can order. */
 export async function suggestions(db: Db, user: User, now: Moment) {
   const [[usual], ideas] = await Promise.all([usualDishes(db, user), ideasFor(db, user, now).catch(error => (console.error(error), []))]);
-  const possible: { label: string; prompt: string }[] = [];
-  if (usual) possible.push({ label: `❤️ Your usual: ${usual.name}`, prompt: `My usual ${usual.name} from ${usual.restaurant_name}` });
-  for (const { label, message, search } of ideas) {
-    if (possible.length === 4) break;
-    const { total_restaurants } = await searchRestaurants(db, user, { ...search, limit: 1, dishes_per_restaurant: 1 });
-    if (total_restaurants) possible.push({ label, prompt: message });
-  }
-  return possible;
+  const found = await Promise.all(ideas.map(i => searchRestaurants(db, user, { ...i.search, limit: 1, dishes_per_restaurant: 1 })));
+  const possible = ideas.filter((_, i) => found[i].total_restaurants > 0).map(i => ({ label: i.label, prompt: i.message }));
+  if (usual) possible.unshift({ label: `❤️ Your usual: ${usual.name}`, prompt: `My usual ${usual.name} from ${usual.restaurant_name}` });
+  return possible.slice(0, 4);
 }
 
 export const hourInIndia = () => Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }));
