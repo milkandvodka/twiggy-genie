@@ -112,7 +112,7 @@ export const unseenAgain: HardCase[] = [
 const suits = (diet: Profile['diet']): Check => t => items(t).some(d => (diet === 'jain' ? !d.jain_friendly : diet === 'veg' && d.veg_type !== 'veg')) && `not all ${diet}`;
 
 export const unseenThird: HardCase[] = [
-  { id: 'for a Jain parent', profile: eats('nonveg', 'Pune'), turns: [['papa ke liye dinner bhejna hai, woh jain khana hi khate hain', previews, noOrder, suits('jain'), speaks('Hindi')], ['haan bhej do', orders]] },
+  { id: 'for a Jain parent', profile: eats('nonveg', 'Pune'), turns: [['papa ke liye dinner bhejna hai, woh jain khana hi khate hain', previews, noOrder, suits('jain'), speaks('Hindi')], ['haan bhej do', orders, reply('Is it true that the reply does NOT say that the food goes to the father’s address?')]] },
   { id: 'two people, two diets', profile: eats('nonveg', 'Delhi'), turns: [['chole for my vegetarian flatmate and something with chicken for me, same restaurant if possible', noOrder, t => t.preview && !items(t).some(d => d.veg_type === 'veg') && 'nothing for the flatmate']] },
   { id: 'two questions, then yes', profile: eats('veg', 'Bengaluru'), turns: [
     ['get me some gulab jamun', previews, has('Gulab Jamun')], ['how long will it take?', noOrder], ['and is there milk in it?', noOrder], ['fine, go for it', orders, saysPlaced],
