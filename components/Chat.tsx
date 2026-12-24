@@ -7,7 +7,7 @@ import type { Preview } from '@/lib/schemas';
 import { answerOf, awaitsYes, describeTool, textOf } from '@/lib/trace';
 import { Composer } from './Composer';
 import { loudness, tellGenie } from './genie-state';
-import { Check, Cross, Muted, Spinner } from './icons';
+import { Check, Cross, Muted, Shuffle, Spinner } from './icons';
 import { DishImage, rupees } from './marks';
 import { Tracking } from './Tracking';
 import { useListening } from './useListening';
@@ -139,6 +139,8 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
           {talking && !busy && <Replies replies={replies} onTap={tap} />}
         </div>
       </div>
+      {/* In a conversation the replies to tap take over. */}
+      {!busy && (!talking || replies?.length === 0) && <Examples onTap={tap} />}
       <Composer draft={draft} onDraft={setDraft} busy={busy} onSend={submit} canListen={canListen} listening={listening} onTalk={talk} voice={voice} onNewChat={talking ? startOver : undefined} />
     </>
   );
@@ -176,6 +178,32 @@ const ANYTIME = [
   { label: 'Quick and light', prompt: 'Something light that arrives in 30 minutes', dish: 'Idli Sambar' },
   { label: 'Something sweet', prompt: 'I want something sweet', dish: 'Gulab Jamun' },
 ];
+
+/** A few requests to try, right above the message box. Different ones on every visit, and more behind the button. */
+function Examples({ onTap }: { onTap: (text: string) => void }) {
+  const { data, error } = useApi<string[]>('/api/suggestions/examples');
+  const [shuffled, setShuffled] = useState<string[] | null>(null);
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    if (!data && !error) return;
+    const all = data?.length ? data : ANYTIME.map(a => a.prompt);
+    // The same list again, after the cart changed, must not move what someone is about to tap.
+    setShuffled(old => (old && old.length === all.length && old.every(o => all.includes(o)) ? old : all.map(text => ({ text, at: Math.random() })).sort((a, b) => a.at - b.at).map(a => a.text)));
+  }, [data, error]);
+  const shown = shuffled && Array.from({ length: Math.min(3, shuffled.length) }, (_, i) => shuffled[(page * 3 + i) % shuffled.length]);
+  return (
+    <div className="shrink-0 px-3 pt-2 sm:px-8">
+      <div className="mx-auto flex max-w-3xl items-center gap-2">
+        <ul className="flex min-w-0 flex-1 gap-2 overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)] [scrollbar-width:none]" aria-label="Things to try" aria-busy={!shown}>
+          {shown
+            ? shown.map((text, i) => <li key={text} className="pop shrink-0" style={{ '--i': i } as React.CSSProperties}><button className="min-h-11 whitespace-nowrap rounded-full border-2 border-rani bg-white px-4 font-semibold text-rani-deep transition-colors hover:bg-rani hover:text-white" onClick={() => onTap(text)}>{text}</button></li>)
+            : [11, 13, 10].map(w => <li key={w} className="waiting h-11 shrink-0 rounded-full" style={{ width: `${w}rem` }} />)}
+        </ul>
+        {shuffled && shuffled.length > 3 && <button className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-rani-deep transition-colors hover:bg-rani-soft" onClick={() => setPage(page + 1)} aria-label="Show other things to try" title="Show others"><Shuffle className="size-5" /></button>}
+      </div>
+    </div>
+  );
+}
 
 function Welcome({ name, onTap }: { name: string; onTap: (text: string) => void }) {
   const { data, error } = useApi<typeof ANYTIME>('/api/suggestions');

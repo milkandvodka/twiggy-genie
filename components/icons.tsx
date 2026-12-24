@@ -24,3 +24,4 @@ export const Spinner = icon(<path className="spin origin-center" d="M12 3.5a8.5 
 export const Star = icon(<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8Z" fill="currentColor" />);
 export const Clock = icon(<><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" /></>);
 export const Chilli = icon(<><path d="M15 7.5c2.5.5 3.5 2.500 3 5C17 17.500 11 20.500 4 20c5-1.500 7.500-4 8-8.500.2-2 1.200-3.500 3-4Z" fill="currentColor" /><path d="M15 7.500c0-2 .8-3.500 2.500-4" /></>);
+export const Shuffle = icon(<path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.500 0 2.500-.9 3.300-2.200M14 8.700C14.700 7.700 15.600 7 17 7h3M17.500 4 20.500 7l-3 3M17.500 14l3 3-3 3" />);
