@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** Calls our API and throws an Error whose message can be shown to the user as it is. */
 export async function api<T = any>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const response = await fetch(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }).catch(() => {
+  const response = await fetch(path, { method, body: body === undefined || body instanceof Blob ? body : JSON.stringify(body) }).catch(() => {
     throw new Error('Twiggy can’t be reached. Check your connection and try again.');
   });
   const data = await response.json().catch(() => null);

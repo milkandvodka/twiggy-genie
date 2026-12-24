@@ -3,7 +3,7 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { announceChange, api, useApi } from '@/lib/client';
-import { awaitsYes, describeTool } from '@/lib/trace';
+import { awaitsYes, describeTool, textOf, worthSaying } from '@/lib/trace';
 import { Tracking } from './Tracking';
 import { useVoice, type VoiceLanguage } from './useVoice';
 
@@ -16,9 +16,7 @@ const transport = new DefaultChatTransport({
   },
 });
 
-const textOf = (m: UIMessage) => m.parts.map(p => (p.type === 'text' ? p.text : '')).filter(Boolean).join('\n');
-
-export function Chat({ name, history }: { name: string; history: UIMessage[] }) {
+export function Chat({ name, history, canListen }: { name: string; history: UIMessage[]; canListen: boolean }) {
   const { messages, sendMessage, setMessages, status, error, clearError } = useChat({ messages: history, transport, onFinish: announceChange });
   const [draft, setDraft] = useState('');
   const [language, setLanguage] = useState<VoiceLanguage>('en-IN');
@@ -53,12 +51,14 @@ export function Chat({ name, history }: { name: string; history: UIMessage[] }) 
   useEffect(() => {
     if (status !== 'ready' || !spoken.current || last?.role !== 'assistant') return;
     spoken.current = false;
-    speak(textOf(last));
+    void speak(worthSaying(last));
   }, [status, last, speak]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!busy) send(draft);
+    if (busy) return;
+    voice.hush();
+    send(draft);
   };
   const startOver = () => api('/api/chat', 'DELETE').then(() => (clearError(), setMessages([])), () => {});
 
@@ -96,14 +96,14 @@ export function Chat({ name, history }: { name: string; history: UIMessage[] }) 
       <form onSubmit={submit} className="border-t border-steel-line bg-white px-3 py-3 sm:px-6">
         <div className="mx-auto flex max-w-2xl items-center gap-2">
           <label htmlFor="message" className="sr-only">Message to Genie</label>
-          <input id="message" className="field" autoComplete="off" autoFocus maxLength={2000} value={voice.listening ? voice.heard : draft} readOnly={voice.listening}
-            onChange={e => setDraft(e.target.value)} placeholder={voice.listening ? 'Listening' : 'Something spicy under ₹300'} />
-          {voice.canListen && (
+          <input id="message" className="field" autoComplete="off" autoFocus maxLength={2000} value={draft}
+            onChange={e => setDraft(e.target.value)} placeholder={{ idle: 'Something spicy under ₹300', listening: 'Listening. Just stop talking when you’re done', working: 'Working out what you said' }[voice.state]} />
+          {canListen && (
             <>
               <button type="button" className="btn-quiet shrink-0 px-3" onClick={() => setLanguage(language === 'en-IN' ? 'hi-IN' : 'en-IN')}
                 aria-label={`Speaking ${language === 'en-IN' ? 'English' : 'Hindi'}. Switch`}>{language === 'en-IN' ? 'EN' : 'हिं'}</button>
-              <button type="button" onClick={voice.toggle} disabled={busy} aria-pressed={voice.listening} aria-label={voice.listening ? 'Stop listening' : 'Speak'}
-                className={`btn-quiet shrink-0 px-3 ${voice.listening ? 'blink border-chilli text-chilli' : ''}`}>
+              <button type="button" onClick={voice.toggle} disabled={busy || voice.state === 'working'} aria-pressed={voice.state === 'listening'} aria-label={voice.state === 'listening' ? 'Stop listening' : 'Speak'}
+                className={`btn-quiet shrink-0 px-3 ${voice.state === 'listening' ? 'blink border-chilli text-chilli' : ''}`}>
                 <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
                 </svg>
@@ -112,6 +112,7 @@ export function Chat({ name, history }: { name: string; history: UIMessage[] }) 
           )}
           <button className="btn-main shrink-0" disabled={busy || !draft.trim()}>Send</button>
         </div>
+        <p className="sr-only" role="status">{{ idle: '', listening: 'Listening', working: 'Working out what you said' }[voice.state]}</p>
         {voice.problem && <p className="mx-auto mt-2 max-w-2xl text-chilli" role="alert">{voice.problem}</p>}
       </form>
     </>
@@ -128,7 +129,7 @@ function readError(error: Error): string {
 
 function Message({ message }: { message: UIMessage }) {
   if (message.role === 'user') {
-    return <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-turmeric-soft px-4 py-2 [overflow-wrap:anywhere]">{textOf(message)}</p>;
+    return <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-turmeric-soft px-4 py-2 [overflow-wrap:anywhere]">{textOf(message.parts)}</p>;
   }
   return (
     <div className="space-y-3">
