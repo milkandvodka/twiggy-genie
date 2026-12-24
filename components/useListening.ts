@@ -2,10 +2,12 @@
 import type { PushAudioInputStream } from 'microsoft-cognitiveservices-speech-sdk';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/client';
+import { roman } from '@/lib/roman';
 import type { Hearing } from '@/lib/voice';
 
 const LONGEST_MS = 60_000;
-const NO_WORDS_MS = 15_000;
+const NO_WORDS_MS = 10_000;
+const QUIET_MS = 3000;
 const LAST_WORDS_MS = 4000;
 
 const speech = () => import('microsoft-cognitiveservices-speech-sdk');
@@ -21,7 +23,7 @@ export function getPass(): Promise<Hearing> {
 }
 
 /**
- * Turns speech into text while it is being spoken, in whichever language. `onWords` gets everything heard so far, again
+ * Turns speech into text while it is being spoken, in whichever language. Hindi is written the way people type it. `onWords` gets everything heard so far, again
  * and again. Nothing is ever sent from here: the words are the user's to read, correct and send.
  */
 export function useListening(onWords: (heard: string) => void) {
@@ -58,12 +60,13 @@ export function useListening(onWords: (heard: string) => void) {
       loudness.current = meter(context, source);
       setState('on');
 
-      let anything = false;
-      const all = transcribe(sdk, sound, words => ((anything = true), heard.current(words)))
+      const talk = untilQuiet(spoke => (spoke ? stop() : quit('I didn’t hear anything. Try again, or type it.')));
+      const all = transcribe(sdk, sound, words => (talk.heard(), heard.current(roman(words))))
         .catch(e => ((pass = null), quit('Voice stopped working. You can still type.', e)));
-      const timers = [setTimeout(stop, LONGEST_MS), setTimeout(() => anything || quit('I didn’t hear anything. Try again, or type it.'), NO_WORDS_MS)];
+      const longest = setTimeout(stop, LONGEST_MS);
       await stopped;
-      timers.forEach(clearTimeout);
+      clearTimeout(longest);
+      talk.cancel();
       setState('finishing');
       stream.getTracks().forEach(t => t.stop());
       source.disconnect();
@@ -88,6 +91,18 @@ export function useListening(onWords: (heard: string) => void) {
   }, []);
 
   return { state, problem, start, stop, level: useCallback(() => loudness.current(), []) };
+}
+
+/** Calls back once nobody is talking any more, and says whether anyone ever was. */
+export function untilQuiet(done: (spoke: boolean) => void) {
+  let timer = setTimeout(() => done(false), NO_WORDS_MS);
+  return {
+    heard() {
+      clearTimeout(timer);
+      timer = setTimeout(() => done(true), QUIET_MS);
+    },
+    cancel: () => clearTimeout(timer),
+  };
 }
 
 /** Reports everything heard so far, again and again, and ends when the sound does. */
