@@ -67,21 +67,26 @@ export async function suggestions(db: Db, user: User, now: Moment) {
 export const hourInIndia = () => Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }));
 
 const HALF_HOUR = 30 * 60_000;
-const cache = new Map<City, { at: number; weather: Weather | null }>();
+const cache = new Map<City, { at: number; weather: Promise<Weather | null> }>();
 
 /** Weather at the city centre, never the user's own position. Null when the service is slow or down. */
-export async function currentWeather(city: City, get: typeof fetch = fetch): Promise<Weather | null> {
+export function currentWeather(city: City, get: typeof fetch = fetch): Promise<Weather | null> {
   const known = cache.get(city);
   if (known && Date.now() - known.at < HALF_HOUR) return known.weather;
-  let weather: Weather | null = null;
+  // The request itself is kept, so callers who come while it is on its way wait for the same one.
+  const entry = { at: Date.now(), weather: load(city, get) };
+  cache.set(city, entry);
+  void entry.weather.then(weather => weather ?? (entry.at -= HALF_HOUR - 60_000)); // after a failure, try again in a minute
+  return entry.weather;
+}
+
+async function load(city: City, get: typeof fetch): Promise<Weather | null> {
   try {
     const { lat, lng } = CITIES[city];
     const response = await get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,precipitation`, { signal: AbortSignal.timeout(2000) });
     const { current } = await response.json();
-    weather = { temperature: current.temperature_2m, raining: current.precipitation > 0 };
+    return { temperature: current.temperature_2m, raining: current.precipitation > 0 };
   } catch {
-    // Suggestions work without it.
+    return null; // everything works without it
   }
-  cache.set(city, { at: weather ? Date.now() : Date.now() - HALF_HOUR + 60_000, weather }); // after a failure, try again in a minute
-  return weather;
 }

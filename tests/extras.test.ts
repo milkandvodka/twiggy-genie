@@ -221,3 +221,10 @@ describe('suggestions', () => {
     expect(get.mock.calls[0][0]).toContain('latitude=13.0827');
   });
 });
+
+test('people who ask at the same moment share one weather request', async () => {
+  const get = vi.fn(async () => Response.json({ current: { temperature_2m: 30, precipitation: 0 } }));
+  const both = await Promise.all([currentWeather('Hyderabad', get as never), currentWeather('Hyderabad', get as never)]);
+  expect(both).toEqual([{ temperature: 30, raining: false }, { temperature: 30, raining: false }]);
+  expect(get).toHaveBeenCalledTimes(1);
+});

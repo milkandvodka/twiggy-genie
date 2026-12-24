@@ -15,6 +15,7 @@ import { AppError, type ErrorCode } from '../errors';
 import { buildServer } from '../mcp';
 import { parse } from '../profile';
 import type { Acknowledgement, Preview } from '../schemas';
+import { currentWeather } from '../suggestions';
 import { answerOf, describeTool } from '../trace';
 import { loadHistory, recentUserTexts, saveMessage } from './history';
 import { genieModel, GENIE_OPTIONS } from './model';
@@ -76,6 +77,7 @@ interface ChatInput {
 export async function chat({ db, user, text: input, confirmed, spoken = false, model, reader }: ChatInput): Promise<ReadableStream<UIMessageChunk>> {
   const text = parse(messageText, input);
   const started = Date.now();
+  void currentWeather(user.city); // needed further on; it can load while the message is being read
   const [history, earlier] = await Promise.all([loadHistory(db, user.id), recentUserTexts(db, user.id), checkLimits(db, user)]);
   const message: UIMessage = { id: generateId(), role: 'user', parts: [{ type: 'text', text }] };
   await saveMessage(db, user.id, message);
