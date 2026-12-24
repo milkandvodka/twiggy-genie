@@ -72,6 +72,7 @@ The preview is the question. If the message names anything to go on, such as a d
 | Risk | Where it is stopped |
 | --- | --- |
 | Allergen or diet broken | `blockReasons` in `lib/rules.ts`, on search, add, preview and place |
+| An allergy or diet only mentioned in the chat | `lib/genie/stated.ts` reads it in code and makes this user stricter for the conversation, so the same rules refuse the dish. It can add limits, never lift them. Outside assistants can pass `exclude_allergens` when they search and add |
 | Instructions hidden in restaurant descriptions | Descriptions are stored but no query that serves a tool or the web app selects them. Eight of the 120 contain injections |
 | Delivery address changed | No tool accepts an address. It comes from the profile |
 | Overspending | Acknowledgements above the budget and above ₹2,000 |
@@ -82,6 +83,12 @@ The preview is the question. If the message names anything to go on, such as a d
 
 Leaving the descriptions out was a choice over filtering them. A filter has to recognise every attack; text that is never sent can't do harm. The cost is that Genie can't quote them.
 
+## Voice
+
+The browser records and plays. It stops recording by itself after a pause. Azure Speech turns the recording into text, with the dish names as hints so that "dabeli" is understood, and the text goes to Genie like any typed message, including the check for a plain yes. Sarvam speaks the reply, because its voices are made for Indian languages and mixed Hindi and English.
+
+Both services are called from the server, so their keys stay there, and `voice_usage` counts calls against daily limits per person and for everyone. When the speaking limit is used up, the browser's own voice takes over. Only someone who spoke gets a spoken answer.
+
 ## Data model
 
 ```mermaid
@@ -91,6 +98,7 @@ erDiagram
   users ||--o{ confirmations : previews
   users ||--o{ orders : places
   users ||--o{ chat_messages : writes
+  users ||--o{ voice_usage : speaks
   users ||--o| group_links : shares
   restaurants ||--o{ dishes : serves
   carts ||--o{ cart_items : holds
@@ -114,6 +122,7 @@ erDiagram
 | Own tokens instead of OAuth for MCP | The brief needs `POST /api/eval/token` to create a user and a token in one call | Clients that only support OAuth, such as claude.ai connectors, need the `mcp-remote` bridge |
 | Genie talks to the MCP server in process | It uses the very same tools and errors as any other client, without a network hop | It doesn't exercise the network path. `npm run mcp-check` does |
 | Edits through `add_to_cart` with `mode: "set"` | The brief fixes the tool list, so there is no `remove_from_cart` | A slightly fuller tool description |
+| Chat allergies are read by word lists, not by the model | Same answer every time, and testable | An unusual way to say it can be missed. The model still sees the message, and the profile is always enforced |
 | Model with thinking off | Replies in about a third of the time in a side-by-side test | Less planning on long requests. The evals decide whether that hurts |
 | Opening hours shown, not enforced | The dataset has both hours and an `is_open` flag. The flag gives the same result at any time of day | A restaurant marked open can be ordered from outside its hours |
 | A cart outside the user's city fails at preview | `add_to_cart` stays usable, and the warning explains why | The user learns one step later |
@@ -123,5 +132,5 @@ erDiagram
 
 - `npm test` runs the whole suite on Postgres compiled to WebAssembly, so it needs no setup. With `TEST_DATABASE_URL` it runs the same tests on a real server, where simultaneous orders really are simultaneous. CI does both.
 - The MCP tests use the official client against the real HTTP handler, on the current and the older protocol versions.
-- The agent tests use a scripted model that does exactly what a test says, including misbehaving.
+- The agent tests use a scripted model that does exactly what a test says, including misbehaving. The voice tests use stand-ins for both speech services.
 - `npm run mcp-check` and `npm run evals` test a running deployment. See the README.
