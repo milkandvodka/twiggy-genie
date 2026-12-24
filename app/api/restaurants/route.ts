@@ -7,7 +7,7 @@ function toFilters(query: URLSearchParams): Record<string, unknown> {
     [...query].map(([key, value]) => {
       if (key === 'exclude_allergens') return [key, value.split(',')];
       if (value === 'true' || value === 'false') return [key, value === 'true'];
-      if (/^(min|max)_|^limit$|^dishes_per_restaurant$/.test(key)) return [key, value.trim() ? Number(value) : value];
+      if (key.startsWith('min_') || key.startsWith('max_') || key === 'limit' || key === 'dishes_per_restaurant') return [key, value.trim() ? Number(value) : value];
       return [key, value];
     }),
   );

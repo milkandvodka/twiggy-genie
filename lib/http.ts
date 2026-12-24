@@ -19,13 +19,15 @@ export async function readJson(request: Request): Promise<unknown> {
 }
 
 export function bearerToken(request: Request): string | null {
-  return /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? null;
+  const [scheme, token] = (request.headers.get('authorization') ?? '').split(' ').filter(Boolean);
+  return scheme?.toLowerCase() === 'bearer' && token ? token : null;
 }
 
 function sessionToken(request: Request): string | null {
   // SameSite=Lax already keeps the cookie off cross-site POSTs. This refuses them even if a browser sends it.
   if (request.method !== 'GET' && request.headers.get('sec-fetch-site') === 'cross-site') return null;
-  return new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`).exec(request.headers.get('cookie') ?? '')?.[1] ?? null;
+  const cookies = (request.headers.get('cookie') ?? '').split(';').map(c => c.trim());
+  return cookies.find(c => c.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1) || null;
 }
 
 export function sessionCookie(token: string, maxAgeSeconds: number): string {
