@@ -8,7 +8,7 @@ import { activeGroupLink, addToGroup, createGroupLink, endGroupLink, viewGroup }
 import { cancelOrder, placeOrder, previewOrder, usualDishes } from '@/lib/orders';
 import { saveMessage } from '@/lib/genie/history';
 import { orderEvents } from '@/lib/order-events';
-import { currentWeather, nextReplies, suggestions } from '@/lib/suggestions';
+import { examples, currentWeather, nextReplies, suggestions } from '@/lib/suggestions';
 import { createTestDb } from './helpers';
 
 vi.mock('@/lib/ask', () => ({ ask: vi.fn() }));
@@ -229,6 +229,22 @@ describe('suggestions', () => {
     expect(await suggestions(db, host, { hour, weather: null })).toEqual([]);
     thinks({ label: 'Dosa', search: { dish: 'dosa' } });
     expect(await suggestions(db, host, { hour, weather: null })).toHaveLength(1);
+  });
+
+  test('example requests are only ones that lead to food, and are thought up once', async () => {
+    model.mockResolvedValue({ answer: { examples: [
+      { message: 'A dosa under ₹300', search: { dish: 'dosa', max_price: 300 } }, { message: 'A dosa for ₹5', search: { dish: 'dosa', max_price: 5 } },
+      { message: 'Pizza', search: { dish: 'pizza' } }, { message: 'Kuch teekha khilao', search: { min_spice: 3 } },
+    ] } } as any);
+    const now = { hour: 3, weather: null };
+    expect(await examples(db, host, now)).toEqual(['A dosa under ₹300', 'Kuch teekha khilao']);
+    await examples(db, host, now);
+    expect(model).toHaveBeenCalledTimes(1);
+  });
+
+  test('without the model there are no example requests, and no error', async () => {
+    model.mockRejectedValueOnce(new Error('down'));
+    expect(await examples(db, host, { hour: 4, weather: null })).toEqual([]);
   });
 
   test('a friend’s dish in a group order doesn’t become the host’s usual', async () => {

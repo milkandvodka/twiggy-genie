@@ -29,26 +29,37 @@ const ideasShape = z.object({
       .describe('A search that finds it. dish holds only words from the menu names'),
   })).min(4).max(8),
 });
-type Idea = z.output<typeof ideasShape>['ideas'][number];
+
+const examplesShape = z.object({
+  examples: z.array(z.object({
+    message: z.string().max(32).describe('The whole request in the customer’s own voice, two to five short words, at most 26 characters'),
+    search: searchInput.pick({ dish: true, cuisine: true, max_price: true, max_eta_minutes: true, min_spice: true, max_spice: true, min_rating: true, sort: true }).partial()
+      .describe('A search that finds it, with every limit the message states. dish holds only words from the menu names'),
+  })).min(6).max(12),
+});
 
 const INSTRUCTIONS = `You suggest what to order on the start screen of an Indian food delivery app.
 Give 6 different ideas that suit the time of day and the weather, for the given diet. At least two should be about the weather if it is known and worth mentioning, such as rain, heat or cold; never mention weather that you weren't given. Make at least one about speed or price. Only use dishes from the menu names.`;
 
-const thought = new Map<string, Promise<Idea[]>>();
+const EXAMPLES = `Someone opens the chat of an Indian food delivery app for the first time and doesn't know what to say. You write short messages they could send.
+Give 10 that show how freely they can ask, for the given diet, time of day and weather. Mix them: a price limit, a time limit, very spicy or not spicy at all, a craving, a cuisine, the best rated, a named dish. Write three of them in casual Hinglish, in Latin letters.
+Only name dishes from the menu. Never state a diet, an allergy or an address.`;
 
-/** The model's ideas for this hour, city and diet. Everyone in the same situation shares them, so it is asked rarely. */
-function ideasFor(db: Db, user: User, { hour, weather }: Moment): Promise<Idea[]> {
+const thought = new Map<string, Promise<unknown>>();
+
+/** What the model thinks up for this hour, city and diet. Everyone in the same situation shares it, so it is asked rarely. */
+function think<S extends z.ZodType>(db: Db, user: User, { hour, weather }: Moment, shape: S, instructions: string): Promise<z.output<S>> {
   const sky = weather && { celsius: Math.round(weather.temperature), raining: weather.raining };
-  const key = JSON.stringify([user.city, user.diet, hour, weather?.raining]);
+  const key = JSON.stringify([instructions, user.city, user.diet, hour, weather?.raining]);
   if (!thought.has(key)) {
     if (thought.size > 500) thought.clear();
     const asked = menuNames(db, user)
-      .then(menu => ask({ shape: ideasShape, instructions: INSTRUCTIONS, about: JSON.stringify({ hour_of_day: hour, weather: sky ?? 'unknown', city: user.city, diet: DIET_LABEL[user.diet], menu }) }))
-      .then(({ answer }) => answer.ideas);
+      .then(menu => ask({ shape, instructions, about: JSON.stringify({ hour_of_day: hour, weather: sky ?? 'unknown', city: user.city, diet: DIET_LABEL[user.diet], menu }) }))
+      .then(({ answer }) => answer);
     thought.set(key, asked);
     asked.catch(() => thought.delete(key)); // try again next time
   }
-  return thought.get(key)!;
+  return thought.get(key) as Promise<z.output<S>>;
 }
 
 async function menuNames(db: Db, user: User): Promise<string[]> {
@@ -60,7 +71,7 @@ async function menuNames(db: Db, user: User): Promise<string[]> {
 
 /** The model has the ideas; a real search decides which of them this user can order. */
 export async function suggestions(db: Db, user: User, now: Moment) {
-  const [[usual], ideas] = await Promise.all([usualDishes(db, user), ideasFor(db, user, now).catch(error => (console.error(error), []))]);
+  const [[usual], ideas] = await Promise.all([usualDishes(db, user), think(db, user, now, ideasShape, INSTRUCTIONS).then(a => a.ideas).catch(error => (console.error(error), []))]);
   const found = await Promise.all(ideas.map(i => searchRestaurants(db, user, { ...i.search, limit: 1, dishes_per_restaurant: 1 })));
   const possible = ideas.flatMap((idea, i) => {
     const dish = found[i].restaurants[0]?.matching_dishes[0];
@@ -68,6 +79,13 @@ export async function suggestions(db: Db, user: User, now: Moment) {
   });
   if (usual) possible.unshift({ label: `Your usual: ${usual.name}`, prompt: `My usual ${usual.name} from ${usual.restaurant_name}`, dish: usual.name });
   return possible.slice(0, 6);
+}
+
+/** Whole requests to tap, above the message box. Like the ideas, only those that lead to something this user can order. */
+export async function examples(db: Db, user: User, now: Moment): Promise<string[]> {
+  const found = await think(db, user, now, examplesShape, EXAMPLES).then(a => a.examples).catch(error => (console.error(error), []));
+  const possible = await Promise.all(found.map(e => searchRestaurants(db, user, { ...e.search, limit: 1, dishes_per_restaurant: 1 }).then(r => r.total_restaurants > 0)));
+  return found.filter((_, i) => possible[i]).map(e => e.message);
 }
 
 const repliesShape = z.object({ replies: z.array(z.string().max(60)).min(2).max(4) });
