@@ -26,7 +26,7 @@ Genie finds the dish, checks it against your diet and allergies, shows a preview
 
 Things to say: "a masala dosa", then "make it two", then "swap it for something less spicy", then "yes". Or "yaar kuch teekha khila do, 300 ke andar", then "haan kardo". Or tap Talk and say it: the words appear in the box as you speak, and nothing is sent until you press Send. To hear the replies, switch on "Read replies aloud". If you don't know what to say, tap a tile, one of the example requests above the box, or one of the replies suggested under every answer. Orders move 15 times faster than real life, so a delivery takes two or three minutes.
 
-![The first screen: ideas to tap, a box to type in, and a Talk button](docs/images/start.jpg)
+![The first screen: ideas and example requests to tap, a box to type in, and a Talk button](docs/images/start.jpg)
 
 ![After the yes, the order tracks itself in the chat, and the scooter is where the order is](docs/images/tracking.jpg)
 
