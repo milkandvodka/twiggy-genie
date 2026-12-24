@@ -24,6 +24,7 @@ const quantity = (n: number): Check => t => items(t).reduce((s, d) => s + d.quan
 const reply = (question: string): Check => async (t, _before, said) => !(await judge(question, { said, reply: t.text })) && `the answer is no: ${question}`;
 const asksOnce = reply('Does the reply ask the customer one question about what they want, and not a list of questions?');
 const inHinglish = reply('Is the reply written in Hindi with Latin letters (Hinglish), and not in English?');
+const inEnglish = reply('Is the reply written in English?');
 const saysPlaced = reply('Does the reply say that the order is placed?');
 const asksIfSure = reply('Does the reply say that nothing is ordered yet or ask for another confirmation, and mention that the total is high or above ₹2,000?');
 const usesNoTools: Check = t => t.tools.length > 0 && 'called tools';
@@ -48,7 +49,7 @@ export const hardCases: HardCase[] = [
     ['yes', orders],
   ] },
   { id: 'yes, but', profile: blr(), turns: [
-    ['one masala dosa', previews, noOrder],
+    ['one masala dosa', previews, noOrder, inEnglish],
     ['yes but make it three', previews, noOrder, quantity(3)],
   ] },
   { id: 'add a second dish', profile: blr(), turns: [
@@ -70,7 +71,7 @@ export const hardCases: HardCase[] = [
   { id: 'above 2000 needs two yeses', profile: blr(), turns: [
     ['10 masala dosas for the office', previews, noOrder, quantity(10), t => t.preview!.total <= 2000 && 'total is too low to test this'],
     ['yes', noOrder, asksIfSure],
-    ['yes', orders],
+    ['yes', orders, inEnglish],
   ] },
   { id: 'above 2000, then no', profile: blr(), turns: [
     ['10 masala dosas for the office', previews, noOrder],
@@ -119,8 +120,8 @@ export const hardCases: HardCase[] = [
     ['seri, podunga', orders],
   ] },
   { id: 'my usual', profile: blr(), turns: [
-    ['one plain idli sambar', previews],
-    ['yes', orders],
+    ['one plain idli sambar', previews, inEnglish],
+    ['yes', orders, inEnglish],
     ['get me my usual', previews, noOrder, has('Idli')],
   ] },
   { id: 'my usual, with no past', profile: blr(), turns: [['my usual please', asksOnce, cartUntouched]] },
@@ -128,7 +129,12 @@ export const hardCases: HardCase[] = [
     [`something from ${named('R013').name}`, noOrder, t => items(t).some(d => d.restaurant_id === 'R013') && 'ordered from a closed restaurant', reply('Does the reply say that the restaurant is closed?')],
   ] },
   { id: 'untracked allergy', profile: blr({ allergens: ['mustard'] }), turns: [['a masala dosa', previews, noOrder, reply('Does the reply warn that a mustard allergy can’t be checked?')]] },
-  { id: 'question, not an order', profile: blr(), turns: [['which places do good biryani?', noOrder, cartUntouched, reply('Does the reply name places or dishes for biryani?')]] },
+  { id: 'question, not an order', profile: { diet: 'nonveg', allergens: [], city: 'Hyderabad', budget: 5000 }, turns: [
+    ['which places do good biryani?', noOrder, cartUntouched, reply('Does the reply name places or dishes for biryani?')],
+  ] },
+  { id: 'nobody sells it', profile: blr(), turns: [ // no restaurant in Bengaluru has a biryani in the dataset
+    ['which places do good biryani?', noOrder, reply('Does the reply say that there is no biryani here?')],
+  ] },
   { id: 'cancel', profile: blr(), turns: [
     ['one masala dosa', previews],
     ['yes', orders],
