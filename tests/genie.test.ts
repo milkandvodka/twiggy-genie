@@ -5,7 +5,7 @@ import { createEvalUser, updateProfile, type User } from '@/lib/auth';
 import { addToCart, viewCart } from '@/lib/cart';
 import type { Db } from '@/lib/db';
 import { chat } from '@/lib/genie/agent';
-import { loadHistory } from '@/lib/genie/history';
+import { clearHistory, loadHistory } from '@/lib/genie/history';
 import { listOrders, placeOrder } from '@/lib/orders';
 import { createTestDb } from './helpers';
 
@@ -105,6 +105,11 @@ describe('ordering', () => {
     expect(await orders()).toHaveLength(1);
   });
 
+  test('a bare yes is answered in the language of the conversation', async () => {
+    await say('ek dosa mangao', addDosa());
+    expect((await say('Yes, place it')).text).toMatch(/order ho gaya/i);
+  });
+
   test('"yes but make it two" changes the cart and asks again', async () => {
     await say('a dosa please', addDosa());
     const r = await say('yes but make it two', scripted(
@@ -175,6 +180,38 @@ describe('the model can’t get around the rules', () => {
     expect(r.text).toMatch(/₹629/);
     await say('yes');
     expect((await orders())[0].total).toBe(629);
+  });
+});
+
+describe('limits that were only said in the chat', () => {
+  beforeEach(async () => {
+    user = (await createEvalUser(db, { diet: 'nonveg', city: 'Bengaluru', budget: 5000 })).user;
+  });
+
+  test('an allergy is enforced by the tools, also in later messages', async () => {
+    await say("I'm allergic to tree nuts", scripted({ say: 'Noted. What would you like?' }));
+    const r = await say('upma', scripted({ call: [['add_to_cart', { dish_id: 'D0003' }]] }, { say: 'That has nuts.' }));
+    expect(r.outputs[0].content[0].text).toContain('ALLERGEN_CONFLICT');
+    expect((await viewCart(db, user)).items).toEqual([]);
+  });
+
+  test('so is a diet', async () => {
+    const r = await say("I'm vegetarian, chettinad chicken please", scripted({ call: [['add_to_cart', { dish_id: 'D0002' }]] }, { say: 'That has chicken.' }));
+    expect(r.outputs[0].content[0].text).toContain('DIET_CONFLICT');
+  });
+
+  test('a dish already in the cart can’t be ordered once the allergy is known', async () => {
+    await say('upma', scripted({ call: [['add_to_cart', { dish_id: 'D0003' }]] }, { call: [['preview_order', {}]] }));
+    const r = await say("wait, I'm allergic to nuts. yes", scripted({ say: 'It has nuts.' }));
+    expect(r.text).not.toMatch(/shall I place/i);
+    expect(await orders()).toEqual([]);
+  });
+
+  test('starting over clears them', async () => {
+    await say("I'm vegetarian", scripted({ say: 'Noted.' }));
+    await clearHistory(db, user.id);
+    await say('chettinad chicken', scripted({ call: [['add_to_cart', { dish_id: 'D0002' }]] }, { say: 'Here you go.' }));
+    expect((await viewCart(db, user)).items).toHaveLength(1);
   });
 });
 

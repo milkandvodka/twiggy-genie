@@ -15,11 +15,12 @@ import { AppError, type ErrorCode } from '../errors';
 import { buildServer } from '../mcp';
 import { parse } from '../profile';
 import type { Acknowledgement, Order, Preview } from '../schemas';
-import { isPlainYes, languageOf, type Language } from './confirm';
-import { loadHistory, saveMessage } from './history';
+import { conversationLanguage, isPlainYes, type Language } from './confirm';
+import { loadHistory, recentUserTexts, saveMessage } from './history';
 import { genieModel, GENIE_OPTIONS } from './model';
 import { buildInstructions } from './prompt';
 import { MODEL_DOWN, placedText, previewText, secondAskText, STALE } from './replies';
+import { withStated } from './stated';
 
 const MAX_STEPS = 10;
 const TURN_TIMEOUT_MS = 90_000;
@@ -60,13 +61,17 @@ interface ChatInput {
 }
 
 /** Answers one message. The reply streams out, and is saved once it is complete. */
-export async function chat({ db, user, text: input, model }: ChatInput): Promise<ReadableStream<UIMessageChunk>> {
+export async function chat({ db, user: saved, text: input, model }: ChatInput): Promise<ReadableStream<UIMessageChunk>> {
   const text = parse(messageText, input);
-  await checkLimits(db, user);
+  await checkLimits(db, saved);
   const started = Date.now();
-  const history = await loadHistory(db, user.id);
+  const history = await loadHistory(db, saved.id);
   const message: UIMessage = { id: generateId(), role: 'user', parts: [{ type: 'text', text }] };
-  await saveMessage(db, user.id, message);
+  await saveMessage(db, saved.id, message);
+  const said = await recentUserTexts(db, saved.id);
+  // Everything below, the tools included, works for this stricter user: "I'm allergic to soy" counts once it is said.
+  const user = withStated(saved, said);
+  const language = conversationLanguage(said);
 
   return createUIMessageStream({
     generateId,
@@ -79,7 +84,7 @@ export async function chat({ db, user, text: input, model }: ChatInput): Promise
         transport: { type: 'http', url: 'http://twiggy.internal/mcp', fetch: (url, init) => handler.fetch(new Request(url, init)) },
       });
       try {
-        const turn = new Turn({ db, user, text, writer: c => writer.write(c), client, model });
+        const turn = new Turn({ db, user, language, writer: c => writer.write(c), client, model });
         const pending = isPlainYes(text) ? pendingConfirmation(history.at(-1)) : null;
         const usage = pending ? await turn.placeOrder(pending) : await turn.think([...history, message]);
         writer.write({ type: 'message-metadata', messageMetadata: { ...usage, ms: Date.now() - started } });
@@ -133,10 +138,7 @@ interface Usage {
 
 /** One reply in progress. */
 class Turn {
-  private readonly language: Language;
-  constructor(private readonly o: { db: Db; user: User; text: string; writer: (chunk: UIMessageChunk) => void; client: Client; model?: LanguageModel }) {
-    this.language = languageOf(o.text);
-  }
+  constructor(private readonly o: { db: Db; user: User; language: Language; writer: (chunk: UIMessageChunk) => void; client: Client; model?: LanguageModel }) {}
 
   private say(text: string): void {
     const id = generateId();
@@ -161,10 +163,10 @@ class Turn {
     const result = await this.call('place_order', { ...pending });
     const error = errorOf(result);
     if (!error) {
-      this.say(placedText(result.structuredContent as Order, this.language));
+      this.say(placedText(result.structuredContent as Order, this.o.language));
     } else if (error.code === 'ACKNOWLEDGEMENT_REQUIRED') {
       const [{ total }] = await this.o.db.query<{ total: number }>('select total from confirmations where id = $1', [pending.confirmation_id]);
-      this.say(secondAskText(total, this.language));
+      this.say(secondAskText(total, this.o.language));
     } else if (error.code === 'CONFIRMATION_USED') {
       this.say(`That order is already placed (${error.order_id}), so I haven’t ordered it again.`);
     } else if (STALE[error.code]) {
@@ -179,7 +181,7 @@ class Turn {
   private async preview(): Promise<void> {
     const result = await this.call('preview_order', {});
     const error = errorOf(result);
-    this.say(error ? `This can’t be ordered as it is. ${error.message}` : previewText(result.structuredContent as Preview, this.language));
+    this.say(error ? `This can’t be ordered as it is. ${error.message}` : previewText(result.structuredContent as Preview, this.o.language));
   }
 
   /** Lets the model work on the request, then makes sure that a changed cart always ends in an up-to-date preview. */
@@ -194,7 +196,7 @@ class Turn {
     const result = streamText({
       model: this.o.model ?? genieModel(),
       ...GENIE_OPTIONS,
-      instructions: await buildInstructions(db, user, this.language),
+      instructions: await buildInstructions(db, user, this.o.language),
       messages: await convertToModelMessages(trim(messages), { tools, ignoreIncompleteToolCalls: true }),
       tools,
       // A lone, successful preview is the end of the turn: what follows is ours to say, and waiting for the model would only be slower.
@@ -215,7 +217,7 @@ class Turn {
     const preview = shown && ((shown.output as ToolResult).structuredContent as Preview);
     if (failed) this.say(MODEL_DOWN);
     if (preview && (await this.isCurrent(preview.confirmation_id))) {
-      this.say(previewText(preview, this.language));
+      this.say(previewText(preview, this.o.language));
     } else if ((await this.cartVersion()) !== versionBefore && (await this.cartHasItems())) {
       await this.preview();
     } else if (!failed && !steps.some(s => s.text.trim())) {
