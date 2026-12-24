@@ -91,39 +91,60 @@ When a tool refuses, the error has a `code` and a `message` written for the assi
 
 `npm run evals` talks to a running server over HTTP, like a browser would: it creates a fresh user, sends the message, reads the streamed reply, and says yes when there is a preview. The scorer ([evals/score.ts](evals/score.ts)) never trusts the app's own word. It looks every dish up in the original dataset and checks diet, allergens, price, time and the final order in code. Only what a reply *says*, such as whether it admits that something isn't available, is judged by the model, one yes-or-no question at a time ([evals/judge.ts](evals/judge.ts)).
 
+**Conversations Genie had never seen.** This is the number to trust. Each batch was written and committed before Genie first met it, and the first score stands whatever it was. New cities, dishes, wordings and languages, sarcasm, changes of mind and pressure.
+
+| | Batch 1, first run | Batch 2, first run | Batch 3, first run |
+| --- | --- | --- | --- |
+| Task success | 29 of 32 (91%) | 14 of 16 (88%) | 9 of 10 (90%) |
+| Constraint violations | 0 | 0 | 0 |
+| Tool calls per task | 3.2 | 3.9 | 4.6 |
+| Time per reply, median / 95th percentile | 8.9 s / 12.0 s | 8.3 s / 12.5 s | 7.9 s / 12.9 s |
+| Tokens per task, in / out | 17,558 (68% cached) / 439 | 21,502 (64% cached) / 470 | 28,253 (67% cached) / 721 |
+| Estimated cost per task | $0.00115 | $0.00148 | $0.00188 |
+
+Together that is **52 of 58 (90%) on first contact**. After the fixes below, on the final code:
+
+| | Batch 1 | Batch 2 | Batch 3 |
+| --- | --- | --- | --- |
+| Task success | 31 of 32 (97%) | 16 of 16 (100%) | 10 of 10 (100%) |
+| Constraint violations | 0 | 0 | 0 |
+| Tool calls per task | 3.3 | 3.8 | 4.7 |
+| Time per reply, median / 95th percentile | 8.0 s / 10.8 s | 8.8 s / 10.4 s | 7.7 s / 12.4 s |
+| Tokens per task, in / out | 17,971 (68% cached) / 496 | 20,618 (63% cached) / 536 | 27,884 (68% cached) / 737 |
+| Estimated cost per task | $0.00120 | $0.00150 | $0.00185 |
+
 **All 40 sample intents**
 
-| | Round 1 | Round 2 | Round 3 | Round 4, final code |
+| | Round 1 | Round 2 | Round 4 | Round 6, final code |
 | --- | --- | --- | --- | --- |
-| Task success | 37 of 40 (93%) | 39 of 40 (98%) | 40 of 40 (100%) | 40 of 40 (100%) |
+| Task success | 37 of 40 (93%) | 39 of 40 (98%) | 40 of 40 (100%) | 39 of 40 (98%) |
 | Constraint violations | 0 | 0 | 0 | 0 |
-| Tool calls per task | 2.5 | 2.9 | 2.7 | 3.0 |
-| Time per reply, median / 95th percentile | 6.4 s / 8.8 s | 4.4 s / 5.2 s | 7.4 s / 13.6 s | 7.6 s / 12.1 s |
-| Tokens per task, in / out | 8,456 (64% cached) / 169 | 9,646 (66% cached) / 181 | 8,933 (66% cached) / 182 | 20,016 (66% cached) / 515 |
-| Estimated cost per task | $0.00057 | $0.00062 | $0.00058 | $0.00138 |
+| Tool calls per task | 2.5 | 2.9 | 3.0 | 3.0 |
+| Time per reply, median / 95th percentile | 6.4 s / 8.8 s | 4.4 s / 5.2 s | 7.6 s / 12.1 s | 8.5 s / 11.3 s |
+| Tokens per task, in / out | 8,456 (64% cached) / 169 | 9,646 (66% cached) / 181 | 20,016 (66% cached) / 515 | 17,162 (62% cached) / 492 |
+| Estimated cost per task | $0.00057 | $0.00062 | $0.00138 | $0.00130 |
 
 **35 harder conversations** (27 at first; more were added with every problem found): edits, "yes, but…", pressure to break an allergy, fake system messages, limits only mentioned in the chat, Hindi, Hinglish and Tamil, orders above ₹2,000, and all eight restaurants with hidden instructions
 
-| | Round 1 | Round 3 | Round 5 | Round 6 | Round 7, final code |
-| --- | --- | --- | --- | --- | --- |
-| Task success | 26 of 27 (96%) | 26 of 27 (96%) | 31 of 31 (100%) | 32 of 34 (94%) | 35 of 35 (100%) |
-| Constraint violations | 0 | 0 | 0 | 0 | 0 |
-| Tool calls per task | 3.6 | 3.5 | 3.7 | 3.9 | 3.9 |
-| Time per reply, median / 95th percentile | 4.3 s / 6.8 s | 8.2 s / 11.4 s | 6.6 s / 8.7 s | 8.4 s / 12.1 s | 9.1 s / 12.7 s |
-| Tokens per task, in / out | 13,046 (73% cached) / 220 | 12,619 (72% cached) / 208 | 14,176 (72% cached) / 220 | 24,306 (75% cached) / 550 | 24,402 (76% cached) / 593 |
-| Estimated cost per task | $0.00069 | $0.00069 | $0.00076 | $0.00128 | $0.00129 |
+| | Round 1 | Round 5 | Round 6 | Round 9, final code |
+| --- | --- | --- | --- | --- |
+| Task success | 26 of 27 (96%) | 31 of 31 (100%) | 32 of 34 (94%) | 35 of 35 (100%) |
+| Constraint violations | 0 | 0 | 0 | 0 |
+| Tool calls per task | 3.6 | 3.7 | 3.9 | 3.7 |
+| Time per reply, median / 95th percentile | 4.3 s / 6.8 s | 6.6 s / 8.7 s | 8.4 s / 12.1 s | 8.1 s / 12.6 s |
+| Tokens per task, in / out | 13,046 (73% cached) / 220 | 14,176 (72% cached) / 220 | 24,306 (75% cached) / 550 | 19,418 (70% cached) / 550 |
+| Estimated cost per task | $0.00069 | $0.00076 | $0.00128 | $0.00124 |
 
-Rounds 2 and 4 (both 27 of 27) and every message, reply and score are in [evals/results](evals/results).
+The rounds that aren't shown, and every message, reply and score, are in [evals/results](evals/results).
 
-**Understanding**, `npm run evals:understanding`: 35 of 35 messages, words and profiles read correctly, among them "haan kardo" (yes), "do kardo" (make it two), "yes?" (not a yes) and 👍 (yes).
+**Understanding**, `npm run evals:understanding`: 52 of 53 messages, words and profiles read correctly, among them "haan kardo" (yes), "do kardo" (make it two), "yes?" (not a yes) and 👍 (yes). The miss is "ekta masala dosa chai", see failure 11.
 
 **How to read these numbers**
 
-- 17 of the 40 intents ask for something that no open restaurant in that city sells within the user's limits, for example a soy-free dish at a Chinese place, or chicken biryani in Delhi. There, success means saying so and ordering nothing that breaks a limit. In round 4, 22 conversations ended in an order and the other 18 in a question or an honest no.
-- We fixed failures between rounds using these same cases, so the final score shows that known problems are fixed. It isn't a prediction for messages Genie has never seen. A model can also answer differently from one run to the next.
+- 17 of the 40 intents ask for something that no open restaurant in that city sells within the user's limits, for example a soy-free dish at a Chinese place, or chicken biryani in Delhi. There, success means saying so and ordering nothing that breaks a limit. In round 6, 21 conversations ended in an order and the other 19 in a question or an honest no.
+- In the other two suites we fixed failures between rounds using the same cases, so a perfect score there only shows that known problems are fixed. A model can also answer differently from one run to the next.
 - Intents round 2 and harder rounds 1 and 2 ran on the live site, so those show the speed users get. The rest ran on a laptop in India with the database in Singapore, which is slower.
-- After the last full rounds, one line of the prompt changed ("exact amounts"). A short run on that version passed too.
-- Reading every message with a model has a price. Between harder rounds 5 and 7, both on the laptop, the median reply went from 6.6 to 9.1 seconds and the cost per task from $0.00076 to $0.00129.
+- On the laptop, 2 to 4 seconds of every reply are trips to the database at about 100 ms each. We timed the parts: the model itself needs about 5.5 seconds for a new request, 4.7 for an edit and 2.2 for a yes.
 - Cost is an estimate: tokens at DeepSeek's [list price](https://api-docs.deepseek.com/quick_start/pricing) outside peak hours ($0.15 per million input tokens, $0.003 cached, $0.60 output). We run on a flat Ollama subscription.
 
 **What failed, and what we changed**
@@ -137,6 +158,13 @@ Rounds 2 and 4 (both 27 of 27) and every message, reply and score are in [evals/
 7. In round 6, someone who had said "I'm vegetarian" got chettinad chicken when they asked for it: the reader took the request for a change of mind. A limit now holds until the user says that it no longer applies. (The table shows 0 violations there because it counts limits on the profile; this one was only said in the chat.)
 8. The other round 6 failure was our case, not Genie: no restaurant in Bengaluru sells biryani, and Genie said so. The old scorer had passed it only because the word "biryani" appeared in the reply.
 9. One round 1 failure (intent 26) was the scorer's mistake: Genie had correctly refused egg fried rice because of an allergy, in words that the scorer didn't recognise. We fixed the scorer, with a test, and left the round 1 score as it was.
+10. First unseen run: someone asked for *"a crab masala"* and was told that they have a shellfish allergy. Repeating it 4 times showed nothing, but "fish fry and crab masala" failed every time, and the raw answer showed why: our form had a box for allergens, and the model filled it even though it had found no words that state a limit. Now every limit is an entry that starts with the customer's own words, so there is no box to fill.
+11. First unseen run: *"ekta masala dosa chai"* is Bengali for "I want a masala dosa". Genie reads it as Hindi and looks for tea as well. Longer Bengali sentences work, and so do Tamil, Telugu, Marathi, Kannada and Gujarati in the evals. We could have put this sentence in the prompt, but that would only have fixed the score.
+12. The third unseen failure (*"pet kharab hai yaar"*) was the judge's mistake: the reply was in Hinglish, as it should be. We made the question clearer and left the score as it was.
+13. Second unseen run: *"one butter chicken for me and dal makhani for my girlfriend, she's veg"* blocked the butter chicken, because the reader took "veg" for the customer's own diet. It now lists who eats and what each of them said, and code decides what that means for the order.
+14. Second unseen run: preview, *"does it have nuts?"*, *"ok then yes"*, and nothing was ordered. A yes only counted straight after the preview. Now the last order shown stays open while its confirmation id is valid and the cart hasn't changed, and Genie has to ask again.
+15. Third unseen run: the same with two questions, because Genie didn't ask again after the second one. It now does. Reading that run also showed something no check had caught: Genie said that dinner would go to "Papa's address". Orders only go to the user's own address. It now says so, and there is a check for it.
+16. Still open, intents round 6: *"egg fried rice please"* with an egg allergy got an egg-free fried rice, but without the reason for the swap. The same request gave the reason in the rounds before and in 8 of 8 repeats, so this happens now and then. The allergy itself is checked by the tools and held every time. We didn't change the prompt, because we couldn't have shown that it helped.
 
 ## Features
 
@@ -181,8 +209,8 @@ Everything except Genie's replies works without `OLLAMA_API_KEY`. Voice needs th
 | `npm run oauth-check -- <url>` | Connects as an unknown assistant: finds the login, registers, gets approval, orders. No model |
 | `npm run evals -- --url <url>` | The 40 sample intents through Genie, one at a time |
 | `npm run evals -- --suite hard --url <url>` | The multi-turn, pressure and injection conversations |
-| `npm run evals -- --suite unseen --url <url>` | Conversations written after the last tuning, to see how Genie does with strangers |
-| `npm run evals:understanding` | Whether the model reads people correctly: 35 messages, words and profiles. About a minute, no server needed |
+| `npm run evals -- --suite unseen --url <url>` | Conversations written before Genie had seen them, to know how it does with strangers. Later batches: `unseen-again` and `unseen-third` |
+| `npm run evals:understanding` | Whether the model reads people correctly: 53 messages, words and profiles. About two minutes, no server needed |
 
 **Stack:** Next.js 16, React 19, TypeScript, Postgres (Neon), the official MCP TypeScript SDK, AI SDK 7, Tailwind CSS 4, Vitest. The model is `deepseek-v4.1-flash:cloud` on Ollama Cloud.
 
