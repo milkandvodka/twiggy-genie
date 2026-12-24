@@ -51,8 +51,9 @@ function scripted(...steps: Step[]) {
 }
 
 /** What the reader reports for a message. Tests decide it, so they show what the code does with any reading. */
-const NOTHING = { app_asked: 'nothing', last_message_in_english: '…', reply_to_question: 'something_else', limits: [], writes_in: 'English', language: 'en-IN' };
-const limit = (l: object) => ({ limits: [{ their_words: '…', diet: 'not_said', must_not_contain: [], other_allergies: [], ...l }] });
+const NOTHING = { app_asked: 'nothing', last_message_in_english: '…', reply_to_question: 'something_else', who_eats: [{ person: 'the customer', diet_in_their_words: '', diet: 'not_said' }], limits: [], writes_in: 'English', language: 'en-IN' };
+const limit = (l: object) => ({ limits: [{ their_words: '…', must_not_contain: [], other_allergies: [], ...l }] });
+const eaters = (...diets: string[]) => ({ who_eats: diets.map((diet, i) => ({ person: i ? 'the girlfriend' : 'the customer', diet_in_their_words: '…', diet })) });
 const YES = { app_asked: 'whether_to_place_the_order', reply_to_question: 'clear_yes' };
 const reads = (reading: object) => new MockLanguageModelV4({
   doGenerate: async () => ({
@@ -159,10 +160,27 @@ describe('ordering', () => {
     expect((await orders())[0].total).toBe(686);
   });
 
-  test('yes only counts right after the preview', async () => {
+  test('a question in between doesn’t lose the order, as long as Genie asks again', async () => {
+    await say('a dosa please', addDosa());
+    await say('does it have nuts?', scripted({ call: [['get_menu', { restaurant_id: 'R001' }]] }, { say: 'Yes, tree nuts. Shall I still place it?' }));
+    const r = await yes();
+    expect(r.tools).toEqual(['place_order']);
+    expect(JSON.stringify(r.reader.doGenerateCalls[0].prompt)).toContain('Shall I still place it?');
+    expect(await orders()).toHaveLength(1);
+  });
+
+  test('a yes to another question in between orders nothing', async () => {
     await say('a dosa please', addDosa());
     await say('is it spicy?', scripted({ say: 'Quite. Would you like something milder?' }));
-    await yes();
+    await say('yes', scripted({ say: 'Let me look.' }), { ...YES, app_asked: 'something_else' });
+    expect(await orders()).toEqual([]);
+  });
+
+  test('an order shown earlier is not placed if the cart has changed since', async () => {
+    await say('a dosa please', addDosa());
+    await say('does it have nuts?', scripted({ say: 'Yes. Shall I still place it?' }));
+    await addToCart(db, user, { dish_id: 'D0001' });
+    expect((await yes()).tools).toEqual(['place_order', 'preview_order']);
     expect(await orders()).toEqual([]);
   });
 });
@@ -229,13 +247,30 @@ describe('limits that were only said in the chat', () => {
   });
 
   test('so is a diet', async () => {
-    const r = await say('I’m vegetarian, chettinad chicken please', scripted({ call: [['add_to_cart', { dish_id: 'D0002' }]] }, { say: 'That has chicken.' }), limit({ diet: 'veg' }));
+    const r = await say('I’m vegetarian, chettinad chicken please', scripted({ call: [['add_to_cart', { dish_id: 'D0002' }]] }, { say: 'That has chicken.' }), eaters('veg'));
     expect(r.outputs[0].content[0].text).toContain('DIET_CONFLICT');
+  });
+
+  test('someone else’s diet doesn’t limit the whole order, but the agent is told to look after it', async () => {
+    const model = scripted({ call: [['add_to_cart', { dish_id: 'D0002' }]] }, { say: 'Added.' });
+    const r = await say('chettinad chicken for me, and something for my girlfriend, she’s veg', model, eaters('not_said', 'veg'));
+    expect(r.outputs[0].isError).toBeFalsy();
+    expect(told(model)).toMatch(/only for one person’s share.*the girlfriend: veg/);
+  });
+
+  test('a diet that everyone who eats has does limit it, as far as they share it', async () => {
+    const r = await say('for two', scripted({ call: [['add_to_cart', { dish_id: 'D0002' }]] }, { say: 'No.' }), eaters('veg', 'jain'));
+    expect(r.outputs[0].content[0].text).toContain('DIET_CONFLICT');
+  });
+
+  test('someone else’s allergy does limit the whole order', async () => {
+    const r = await say('upma for me, no nuts for my son', scripted({ call: [['add_to_cart', { dish_id: 'D0003' }]] }, { say: 'That has nuts.' }), limit({ must_not_contain: ['tree_nut'] }));
+    expect(r.outputs[0].content[0].text).toContain('ALLERGEN_CONFLICT');
   });
 
   test('vegan rules out dairy and egg as well', async () => {
     const model = scripted({ call: [['search_restaurants', { dish: 'paneer' }]] }, { say: 'None.' });
-    const r = await say('I’m vegan, some paneer', model, limit({ diet: 'vegan' }));
+    const r = await say('I’m vegan, some paneer', model, eaters('vegan'));
     expect(r.outputs[0].structuredContent).toMatchObject({ total_restaurants: 0, blocked_matches: { reasons: expect.arrayContaining(['contains dairy']) } });
   });
 
@@ -271,10 +306,10 @@ describe('above ₹2,000', () => {
     expect(await orders()).toHaveLength(1);
   });
 
-  test('anything but yes at the second question orders nothing', async () => {
+  test('anything but yes at the second question means being asked again', async () => {
     await say('six dosas', addDosa(6));
     await yes();
-    await say('hmm, no', scripted({ say: 'No problem.' }), { ...YES, reply_to_question: 'no' });
+    await say('what’s in it?', scripted({ say: 'Six dosas. Shall I place it?' }), { ...YES, reply_to_question: 'something_else' });
     await yes();
     expect(await orders()).toEqual([]);
   });

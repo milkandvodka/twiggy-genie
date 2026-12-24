@@ -81,7 +81,7 @@ export async function chat({ db, user, text: input, confirmed, spoken = false, m
   const [history, earlier] = await Promise.all([loadHistory(db, user.id), recentUserTexts(db, user.id), checkLimits(db, user)]);
   const message: UIMessage = { id: generateId(), role: 'user', parts: [{ type: 'text', text }] };
   await saveMessage(db, user.id, message);
-  const pending = pendingConfirmation(history.at(-1));
+  const pending = pendingConfirmation(history);
 
   return createUIMessageStream({
     generateId,
@@ -125,21 +125,22 @@ interface Pending {
 }
 
 /**
- * What a yes would agree to: whatever the previous reply ended by showing. Anything said in between makes it null.
- * The preview shows the budget warning, so one yes covers that. Above ₹2,000 the order comes back with a second
- * question, and only a yes to that question covers it. Whether the message is a yes is for the reader to say.
+ * What a yes would agree to: the last order the user was shown. They may have asked something about it since; whether
+ * the last reply asked for a yes, and whether this is one, is for the reader to say. The confirmation id still only
+ * works for exactly that order. The preview shows the budget warning, so one yes covers that. Above ₹2,000 the order
+ * comes back with a second question, and only an answer straight to that question covers it.
  */
-function pendingConfirmation(last: UIMessage | undefined): Pending | null {
-  const part = last?.role === 'assistant' ? last.parts.findLast(p => p.type === 'dynamic-tool') : undefined;
+function pendingConfirmation(history: UIMessage[]): Pending | null {
+  const last = history.at(-1);
+  if (last?.role !== 'assistant') return null;
+  const isOrder = (p: UIMessage['parts'][number]) => p.type === 'dynamic-tool' && (p.toolName === 'preview_order' || p.toolName === 'place_order');
+  const part = history.findLast(m => m.parts.some(isOrder))?.parts.findLast(isOrder);
   if (part?.type !== 'dynamic-tool' || part.state !== 'output-available') return null;
   const result = part.output as ToolResult;
-  if (part.toolName === 'preview_order' && !result.isError) {
-    return { confirmation_id: (result.structuredContent as Preview).confirmation_id, acknowledge: ['over_budget'] };
-  }
-  if (part.toolName === 'place_order' && errorOf(result)?.code === 'ACKNOWLEDGEMENT_REQUIRED') {
-    return { confirmation_id: (part.input as Pending).confirmation_id, acknowledge: ['over_budget', 'high_value'] };
-  }
-  return null;
+  if (part.toolName === 'preview_order') return result.isError ? null : { confirmation_id: (result.structuredContent as Preview).confirmation_id, acknowledge: ['over_budget'] };
+  if (errorOf(result)?.code !== 'ACKNOWLEDGEMENT_REQUIRED') return null;
+  const justAsked = last.parts.includes(part);
+  return { confirmation_id: (part.input as Pending).confirmation_id, acknowledge: justAsked ? ['over_budget', 'high_value'] : ['over_budget'] };
 }
 
 type Client = Awaited<ReturnType<typeof createMCPClient>>;
@@ -229,7 +230,7 @@ class Turn {
   }
 
   private instructions(): Promise<string> {
-    return buildInstructions(this.o.db, this.o.user, { spoken: this.o.spoken, writesIn: this.o.reading?.writesIn, meaning: this.o.reading?.meaning });
+    return buildInstructions(this.o.db, this.o.user, { spoken: this.o.spoken, writesIn: this.o.reading?.writesIn, meaning: this.o.reading?.meaning, oneShare: this.o.reading?.oneShare });
   }
 
   private async stream(instructions: string, tools?: ToolSet, then: ModelMessage[] = []) {
