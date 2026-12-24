@@ -127,9 +127,19 @@ Leaving the descriptions out was a choice over filtering them. A filter has to r
 
 ## Voice
 
-The browser records and plays. It stops recording by itself after a pause. Azure Speech turns the recording into text, with the dish names from the menus as hints so that "dabeli" is understood, and the text goes to Genie like any typed message. The agent is told that its reply will be heard, so it writes one without symbols or lists. Sarvam speaks it in the language the reader found, because its voices are made for Indian languages and mixed Hindi and English.
+**Listening.** The browser talks to Azure Speech directly, so words appear in the message box while someone is still speaking. The server hands out a pass that works for ten minutes (`/api/voice/listen`), and the key never leaves it. Azure picks the language itself out of ten, and gets the dish names as hints so that "dabeli" is understood. Sound is kept from the moment the microphone opens, so the first words aren't lost while the connection is made. Listening ends after three seconds without a new word, and nothing is ever sent by itself: the words are the user's to read, correct and send.
 
-Both services are called from the server, so their keys stay there, and `voice_usage` counts calls against daily limits per person and for everyone. Only someone who spoke gets a spoken answer, and the reply is always on the screen as text too. If the speaking limit or Sarvam's credits run out, the browser's own voice takes over and the reason goes to the server log. If Azure is busy, the server sends the same recording once more, so the user doesn't have to repeat it. Sarvam never gets a second try, because every call costs credits.
+Azure writes Hindi in Devanagari, but people type it in Latin letters. `lib/roman.ts` rewrites the letters, not the meaning: "यार कुछ तीखा खिला दो" becomes "yaar kuch teekha khila do". That is a fixed rule about spelling, so it is code and not a model call, and it keeps up with speech.
+
+**Speaking.** Reading replies aloud is a switch, off at first. The opening sentence and the rest are requested at the same time and played in order, so the voice starts when the short part is ready. The call goes through our server, which counts it against daily limits in `voice_usage`. The reply is always on the screen as text. If the limit or Sarvam's credits run out, the chat says so, the browser's own voice takes over where it has one for that language, and the reason goes to the server log. Sarvam never gets a second try, because every call costs credits.
+
+## The interface
+
+Genie, all 46 dishes and the delivery city are modelled in code (`components/world`), so there are no 3D files to download. The dish pictures in menus and bills are rendered from the same models. Genie's mood always follows something real: it stirs while tools run, holds up the dish it is offering, and moves its mouth with the sound. The scooter in the city is where the order's own timeline puts it.
+
+3D loads after the page, draws only while it is visible, and slows to a still picture for people who ask for less motion. Without WebGL a picture takes its place, and nothing else changes.
+
+The suggested replies are a separate request after an answer (`/api/suggestions/replies`), so they never delay one. The model writes them from the end of the conversation and the dishes this user could add, and if it fails there are simply none.
 
 ## Data model
 
@@ -178,6 +188,6 @@ erDiagram
 
 - `npm test` runs the whole suite on Postgres compiled to WebAssembly, so it needs no setup. With `TEST_DATABASE_URL` it runs the same tests on a real server, where simultaneous orders really are simultaneous. CI does both.
 - The MCP tests use the official client against the real HTTP handler, on the current and the older protocol versions.
-- The agent tests use a scripted model and a scripted reader that do exactly what a test says, including misbehaving. They show that the rules hold whatever a model answers. Whether the real one answers well is what the evals measure. The voice tests use stand-ins for both speech services.
+- The agent tests use a scripted model and a scripted reader that do exactly what a test says, including misbehaving. They show that the rules hold whatever a model answers. Whether the real one answers well is what the evals measure. The voice tests use stand-ins for both speech services, so they never cost credits.
 - `npm run evals:understanding` asks the real model what 53 messages, words and profiles mean.
 - `npm run mcp-check` and `npm run evals` test a running deployment. See the README.

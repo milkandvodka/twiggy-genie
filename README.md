@@ -24,7 +24,7 @@ Genie finds the dish, checks it against your diet and allergies, shows a preview
 | `jain@twiggy.example` | `twiggy-jain-2026` | Jain, gluten allergy, Mumbai, ₹600 |
 | `nonveg@twiggy.example` | `twiggy-nonveg-2026` | Eats everything, shellfish allergy, Hyderabad, ₹800 |
 
-Things to say: "a masala dosa", then "make it two", then "swap it for something less spicy", then "yes". Or "yaar kuch teekha khila do, 300 ke andar", then "haan kardo". Or tap the microphone and say it. Orders move 15 times faster than real life, so a delivery takes two or three minutes.
+Things to say: "a masala dosa", then "make it two", then "swap it for something less spicy", then "yes". Or "yaar kuch teekha khila do, 300 ke andar", then "haan kardo". Or tap Talk and say it: the words appear in the box as you speak, and nothing is sent until you press Send. To hear the replies, switch on "Read replies aloud". If you don't know what to say, tap a tile, or one of the replies suggested under every answer. Orders move 15 times faster than real life, so a delivery takes two or three minutes.
 
 ![After the yes, the order appears in the chat and tracks itself](docs/images/tracking.png)
 
@@ -179,10 +179,12 @@ The rounds that aren't shown, and every message, reply and score, are in [evals/
 | G1 Streaming with a readable tool trace | Done. Click a step to see the raw call |
 | G2 "Your usual", from past orders | Done |
 | G3 Live tracking in the chat, over server-sent events | Done |
-| Bonus: voice in and out | Done, in English, Hindi and Hinglish. Tap the microphone, talk, and stop. Azure Speech listens, Sarvam speaks |
+| Bonus: voice in and out | Done. Talk in any of ten Indian languages without choosing one, and watch the words appear. Azure Speech listens, Sarvam speaks |
 | Bonus: Hindi and Hinglish | Done. Other languages work too; Tamil is in the evals |
 | Bonus: group orders from a shared link | Done |
 | Bonus: suggestions by time of day and weather | Done, on the start screen and when you ask Genie. Weather from Open-Meteo |
+| Replies to tap | Done, after every answer, in the language of the conversation, and only with dishes that could join the order |
+| Genie, the dishes and the delivery city in 3D | Done, modelled in code with three.js. A still picture stands in where 3D isn't available |
 
 **Not done:** there is no payment step.
 
@@ -212,7 +214,7 @@ Everything except Genie's replies works without `OLLAMA_API_KEY`. Voice needs th
 | `npm run evals -- --suite unseen --url <url>` | Conversations written before Genie had seen them, to know how it does with strangers. Later batches: `unseen-again` and `unseen-third` |
 | `npm run evals:understanding` | Whether the model reads people correctly: 53 messages, words and profiles. About two minutes, no server needed |
 
-**Stack:** Next.js 16, React 19, TypeScript, Postgres (Neon), the official MCP TypeScript SDK, AI SDK 7, Tailwind CSS 4, Vitest. The model is `deepseek-v4.1-flash:cloud` on Ollama Cloud.
+**Stack:** Next.js 16, React 19, TypeScript, Postgres (Neon), the official MCP TypeScript SDK, AI SDK 7, three.js, Tailwind CSS 4, Vitest. The model is `deepseek-v4.1-flash:cloud` on Ollama Cloud.
 
 ## AI usage log
 
