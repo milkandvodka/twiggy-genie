@@ -13,10 +13,12 @@ interface Props {
   listening: ReturnType<typeof useListening>;
   onTalk: () => void;
   voice: ReturnType<typeof useSpeaking>;
+  /** Missing while there is nothing to start over from. */
+  onNewChat?: () => void;
 }
 
 /** Where a message is written, by hand or by voice. Spoken words land in the same box, and only Send sends them. */
-export function Composer({ draft, onDraft, onSend, busy, canListen, listening, onTalk, voice }: Props) {
+export function Composer({ draft, onDraft, onSend, busy, canListen, listening, onTalk, voice, onNewChat }: Props) {
   const box = useRef<HTMLTextAreaElement>(null);
   const hearing = listening.state !== 'off';
   useEffect(() => {
@@ -55,11 +57,13 @@ export function Composer({ draft, onDraft, onSend, busy, canListen, listening, o
           <button type="button" role="switch" aria-checked={voice.on} onClick={voice.toggle} className="flex min-h-11 items-center gap-2 font-semibold text-ink-soft hover:text-ink">
             {voice.on ? <Speaker className="size-5" /> : <Muted className="size-5" />}Read replies aloud<span className="switch" />
           </button>
-          {voice.state !== 'quiet' ? (
+          {voice.state !== 'quiet' && (
             <button type="button" onClick={voice.hush} className="pop flex min-h-9 items-center gap-2 rounded-full bg-leaf px-3 font-semibold text-white">
               {voice.state === 'preparing' ? <><Spinner className="size-5" />Voice is coming</> : <><Bars level={voice.level} />Stop reading</>}
             </button>
-          ) : <p className="text-ink-soft max-sm:hidden">{hearing ? 'Nothing is sent until you tap Send' : ''}</p>}
+          )}
+          {hearing ? <p className="text-ink-soft max-sm:hidden">Nothing is sent until you tap Send</p>
+            : onNewChat && <button type="button" onClick={onNewChat} disabled={busy} className={`btn-text ${voice.state === 'quiet' ? '' : 'max-sm:hidden'}`}>New chat</button>}
         </div>
         {listening.problem && <p className="problem mb-2" role="alert">{listening.problem}</p>}
       </div>

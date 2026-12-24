@@ -74,7 +74,7 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
     if (finishedTools) announceChange();
   }, [finishedTools]);
   useEffect(() => {
-    if (talking) scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+    scroller.current?.scrollTo({ top: talking ? scroller.current.scrollHeight : 0 });
   }, [talking, messages, status, replies, voice.note]);
 
   // A new reply is read aloud if the switch is on. The ones from before the page opened are not.
@@ -123,9 +123,7 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
     <>
       <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto scroll-smooth">
         <div className="mx-auto max-w-3xl px-4 py-5 sm:px-8">
-          {!talking ? <Welcome name={name} onTap={tap} /> : (
-            <div className="flex justify-end"><button className="btn-text" onClick={startOver} disabled={busy}>Start a new chat</button></div>
-          )}
+          {!talking && <Welcome name={name} onTap={tap} />}
           <ol className="space-y-5" aria-live="polite" aria-busy={busy}>
             {messages.map(m => <li key={m.id}><Message message={m} lastOrder={lastOrder} /></li>)}
             {status === 'submitted' && <li className="pop flex items-center gap-2 text-ink-soft"><Spinner className="size-5 text-rani" />Reading your message</li>}
@@ -141,7 +139,7 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
           {talking && !busy && <Replies replies={replies} onTap={tap} />}
         </div>
       </div>
-      <Composer draft={draft} onDraft={setDraft} busy={busy} onSend={submit} canListen={canListen} listening={listening} onTalk={talk} voice={voice} />
+      <Composer draft={draft} onDraft={setDraft} busy={busy} onSend={submit} canListen={canListen} listening={listening} onTalk={talk} voice={voice} onNewChat={talking ? startOver : undefined} />
     </>
   );
 }
