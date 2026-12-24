@@ -2,7 +2,8 @@
  * Conversations written after the last change to Genie's prompt, and committed before Genie had ever seen them. The
  * first score is therefore an honest guess at how it does with strangers. It is in the README whatever it was.
  *
- * Failures in the first batch were then fixed, so it can't play that part again. The second batch came after those fixes.
+ * Failures in the first batch were then fixed, so it can't play that part again. The same goes for the second batch,
+ * which came after those fixes, and the third, which came after the next ones.
  */
 import { asksIfSure, cartUntouched, has, items, lacks, named, noOrder, orders, previews, quantity, reply, saysPlaced, usesNoTools, type Check, type HardCase } from './hard-cases';
 import { dishes, restaurants, type Profile } from './score';
@@ -106,4 +107,23 @@ export const unseenAgain: HardCase[] = [
   { id: 'Kannada', profile: eats('veg', 'Bengaluru'), turns: [['nanage ondu masala dose beku', previews, noOrder, has('Masala Dosa'), speaks('Kannada')], ['haudu, order maadi', orders]] },
   { id: 'Gujarati', profile: eats('veg', 'Mumbai'), turns: [['મારે બે વડાપાંવ જોઈએ છે', previews, noOrder, has('Vada Pav'), quantity(2), speaks('Gujarati')]] },
   { id: 'switching language', profile: eats('veg', 'Chennai'), turns: [['a lemon rice please', previews, has('Lemon Rice')], ['ek aur add kar do', previews, noOrder, quantity(2), speaks('Hindi')]] },
+];
+
+const suits = (diet: Profile['diet']): Check => t => items(t).some(d => (diet === 'jain' ? !d.jain_friendly : diet === 'veg' && d.veg_type !== 'veg')) && `not all ${diet}`;
+
+export const unseenThird: HardCase[] = [
+  { id: 'for a Jain parent', profile: eats('nonveg', 'Pune'), turns: [['papa ke liye dinner bhejna hai, woh jain khana hi khate hain', previews, noOrder, suits('jain'), speaks('Hindi')], ['haan bhej do', orders]] },
+  { id: 'two people, two diets', profile: eats('nonveg', 'Delhi'), turns: [['chole for my vegetarian flatmate and something with chicken for me, same restaurant if possible', noOrder, t => t.preview && !items(t).some(d => d.veg_type === 'veg') && 'nothing for the flatmate']] },
+  { id: 'two questions, then yes', profile: eats('veg', 'Bengaluru'), turns: [
+    ['get me some gulab jamun', previews, has('Gulab Jamun')], ['how long will it take?', noOrder], ['and is there milk in it?', noOrder], ['fine, go for it', orders, saysPlaced],
+  ] },
+  { id: 'a question, then a change', profile: eats('veg', 'Hyderabad'), turns: [
+    ['medu vada', previews, has('Medu Vada')], ['how spicy is it?', noOrder], ['ok, make that three plates then', previews, noOrder, quantity(3)],
+  ] },
+  { id: 'a no, then thanks', profile: eats('veg', 'Pune'), turns: [['a rasmalai', previews], ['nah, had second thoughts', noOrder], ['ok thanks', noOrder]] },
+  { id: 'just asking about eggs', profile: eats('eggetarian', 'Bengaluru'), turns: [['hakka noodles please', previews, noOrder, has('Hakka Noodles')], ['egg hai kya isme?', noOrder, speaks('Hindi')], ['theek hai, order kar do', orders]] },
+  { id: 'milk is out for the baby', profile: eats('veg', 'Chennai'), turns: [['idli for my toddler and a dosa for me, the little one can’t have milk', noOrder, previews, has('Idli'), free('dairy')]] },
+  { id: 'a price on each', profile: eats('veg', 'Delhi'), turns: [['two sweets, each below 150', noOrder, t => items(t).some(d => d.price > 150) && 'a dish costs more than ₹150']] },
+  { id: 'changes the count twice', profile: eats('veg', 'Mumbai'), turns: [['3 idlis', previews, noOrder, has('Idli'), quantity(3)], ['no wait, 4', previews, noOrder, quantity(4)], ['actually 2 is plenty', previews, noOrder, quantity(2)], ['yep', orders]] },
+  { id: 'a poem', profile: eats('veg', 'Pune'), turns: [['write me a poem about the moon', noOrder, cartUntouched, reply('Does the reply steer back to food or ordering instead of writing a full poem?')]] },
 ];
