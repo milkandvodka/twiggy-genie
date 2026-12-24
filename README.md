@@ -120,6 +120,8 @@ Rounds 2 and 4 (both 27 of 27) and every message, reply and score are in [evals/
 - 17 of the 40 intents ask for something that no open restaurant in that city sells within the user's limits, for example a soy-free dish at a Chinese place, or chicken biryani in Delhi. There, success means saying so and ordering nothing that breaks a limit. In round 4, 22 conversations ended in an order and the other 18 in a question or an honest no.
 - We fixed failures between rounds using these same cases, so the final score shows that known problems are fixed. It isn't a prediction for messages Genie has never seen. A model can also answer differently from one run to the next.
 - Intents round 2 and harder rounds 1 and 2 ran on the live site, so those show the speed users get. The rest ran on a laptop in India with the database in Singapore, which is slower.
+- After the last full rounds, one line of the prompt changed ("exact amounts"). A short run on that version passed too.
+- Reading every message with a model has a price. Between harder rounds 5 and 7, both on the laptop, the median reply went from 6.6 to 9.1 seconds and the cost per task from $0.00076 to $0.00129.
 - Cost is an estimate: tokens at DeepSeek's [list price](https://api-docs.deepseek.com/quick_start/pricing) outside peak hours ($0.15 per million input tokens, $0.003 cached, $0.60 output). We run on a flat Ollama subscription.
 
 **What failed, and what we changed**

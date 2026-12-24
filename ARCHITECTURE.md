@@ -147,7 +147,7 @@ erDiagram
 | Own tokens instead of OAuth for MCP | The brief needs `POST /api/eval/token` to create a user and a token in one call | Clients that only support OAuth, such as claude.ai connectors, need the `mcp-remote` bridge |
 | Genie talks to the MCP server in process | It uses the very same tools and errors as any other client, without a network hop | It doesn't exercise the network path. `npm run mcp-check` does |
 | Edits through `add_to_cart` with `mode: "set"` | The brief fixes the tool list, so there is no `remove_from_cart` | A slightly fuller tool description |
-| A model call to read every message | It understands any wording and language. A word list missed "haan kardo" and could never be finished | About a second at the start of every reply. A misreading is possible, so its effects are bounded as described above |
+| A model call to read every message | It understands any wording and language. A word list missed "haan kardo" and could never be finished | One more model call before every reply. The median reply went from 6.6 to 9.1 seconds between eval rounds 5 and 7, which also includes the model wording the preview. A misreading is possible, so its effects are bounded as described above |
 | The model words every reply | Natural in any language, no canned sentences | It could describe the order badly. The bill card beside it comes from the server |
 | Model with thinking off | Replies in about a third of the time in a side-by-side test | Less planning on long requests. The evals decide whether that hurts |
 | Opening hours shown, not enforced | The dataset has both hours and an `is_open` flag. The flag gives the same result at any time of day | A restaurant marked open can be ordered from outside its hours |
