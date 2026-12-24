@@ -4,8 +4,11 @@ import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/client';
 import { ProfileFields, readProfile } from './ProfileForm';
 
-/** A full page load, so nothing from an earlier session stays on screen. */
-const enter = () => window.location.assign('/');
+/** A full page load, so nothing from an earlier session stays on screen. Goes back to where the login was needed, if that is on this site. */
+const enter = () => {
+  const next = new URL(new URLSearchParams(window.location.search).get('next') ?? '/', window.location.origin);
+  window.location.assign(next.origin === window.location.origin ? next.href : '/');
+};
 
 export function DemoButton({ children, className = 'btn-main' }: { children: string; className?: string }) {
   const [busy, setBusy] = useState(false);
@@ -19,7 +22,7 @@ export function DemoButton({ children, className = 'btn-main' }: { children: str
   );
 }
 
-export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
+export function AuthForm({ mode, next }: { mode: 'login' | 'signup'; next?: string }) {
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const signup = mode === 'signup';
@@ -49,7 +52,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
         <button className="btn-main w-full" disabled={busy}>{signup ? 'Create account' : 'Log in'}</button>
       </form>
       <p className="mt-4 flex flex-wrap gap-x-5">
-        <Link className="btn-text" href={signup ? '/login' : '/signup'}>{signup ? 'I have an account' : 'Create an account'}</Link>
+        <Link className="btn-text" href={`${signup ? '/login' : '/signup'}${next ? `?next=${encodeURIComponent(next)}` : ''}`}>{signup ? 'I have an account' : 'Create an account'}</Link>
         <DemoButton className="btn-text">Try it without signing up</DemoButton>
       </p>
     </main>

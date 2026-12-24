@@ -3,6 +3,6 @@ import { Header } from '@/components/Header';
 
 export const metadata = { title: 'Log in' };
 
-export default function Page() {
-  return <><Header signedIn={false} /><AuthForm mode="login" /></>;
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  return <><Header signedIn={false} /><AuthForm mode="login" next={(await searchParams).next} /></>;
 }

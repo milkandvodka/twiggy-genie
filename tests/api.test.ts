@@ -28,6 +28,7 @@ const routes = {
   '/api/auth/login': () => import('@/app/api/auth/login/route'),
   '/api/auth/demo': () => import('@/app/api/auth/demo/route'),
   '/api/auth/logout': () => import('@/app/api/auth/logout/route'),
+  '/api/oauth/approve': () => import('@/app/api/oauth/approve/route'),
   '/api/profile': () => import('@/app/api/profile/route'),
   '/api/tokens': () => import('@/app/api/tokens/route'),
   '/api/tokens/[id]': () => import('@/app/api/tokens/[id]/route'),
@@ -90,6 +91,20 @@ describe('sign-in', () => {
     const ok = await call('POST', '/api/auth/login', { body: who });
     expect((await call('GET', '/api/profile', { cookie: cookieOf(ok.setCookie) })).body.email).toBe(who.email);
     expect((await call('POST', '/api/auth/login', { body: { ...who, password: 'wrong wrong' } })).status).toBe(401);
+  });
+
+  test('scripts can’t create accounts without end', async () => {
+    const demo = () => call('POST', '/api/auth/demo', { headers: { 'x-real-ip': '1.2.3.4' } });
+    const statuses = (await Promise.all(Array.from({ length: 61 }, demo))).map(r => r.status);
+    expect(statuses.filter(s => s === 200)).toHaveLength(60);
+    expect(statuses).toContain(429);
+  });
+
+  test('an MCP token can’t approve another assistant', async () => {
+    const { user } = await (await import('@/lib/auth')).createEvalUser(db, { diet: 'veg', city: 'Pune' });
+    const { token } = await issueToken(db, user.id, 'mcp');
+    expect((await call('POST', '/api/oauth/approve', { body: {}, headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
+    expect((await call('POST', '/api/oauth/approve', { body: {}, cookie })).status).toBe(400);
   });
 
   test('a demo needs no details and is a separate user each time', async () => {
