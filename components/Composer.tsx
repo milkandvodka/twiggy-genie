@@ -27,6 +27,18 @@ export function Composer({ draft, onDraft, onSend, busy, canListen, listening, o
     b.style.height = `${Math.min(b.scrollHeight, 160)}px`;
     if (hearing) b.scrollTop = b.scrollHeight;
   }, [draft, hearing]);
+  // After talking or tapping, the cursor goes to the box, so that Enter sends. Not on phones, where the keyboard would pop up.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current && matchMedia('(pointer: fine)').matches) {
+      box.current!.focus({ preventScroll: true });
+      box.current!.setSelectionRange(box.current!.value.length, box.current!.value.length);
+    }
+  }, [hearing]);
+  useEffect(() => {
+    if (opened.current && busy && matchMedia('(pointer: fine)').matches) box.current!.focus({ preventScroll: true });
+    opened.current = true;
+  }, [busy]);
   const ready = draft.trim() && !busy;
 
   return (
@@ -62,7 +74,7 @@ export function Composer({ draft, onDraft, onSend, busy, canListen, listening, o
               {voice.state === 'preparing' ? <><Spinner className="size-5" />Voice is coming</> : <><Bars level={voice.level} />Stop reading</>}
             </button>
           )}
-          {hearing ? <p className="text-ink-soft max-sm:hidden">Nothing is sent until you tap Send</p>
+          {hearing ? <p className="text-ink-soft max-sm:hidden">Nothing is sent until you press Send or Enter</p>
             : onNewChat && <button type="button" onClick={onNewChat} disabled={busy} className={`btn-text ${voice.state === 'quiet' ? '' : 'max-sm:hidden'}`}>New chat</button>}
         </div>
         {listening.problem && <p className="problem mb-2" role="alert">{listening.problem}</p>}
