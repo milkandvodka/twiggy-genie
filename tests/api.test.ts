@@ -113,17 +113,16 @@ describe('sign-in', () => {
     expect(ids[0]).not.toBe(ids[1]);
   });
 
-  test('voice needs an account and passes the recording on untouched', async () => {
-    expect((await call('POST', '/api/voice/listen?language=en-IN', { raw: 'sound' })).status).toBe(401);
+  test('voice needs an account, and hands the browser a pass instead of the key', async () => {
+    expect((await call('POST', '/api/voice/listen')).status).toBe(401);
     expect((await call('POST', '/api/voice/speak', { body: { text: 'Hi' } })).status).toBe(401);
-    vi.stubEnv('AZURE_SPEECH_KEY', 'k');
+    vi.stubEnv('AZURE_SPEECH_KEY', 'the-key');
     vi.stubEnv('AZURE_SPEECH_REGION', 'westus2');
-    const get = vi.fn(async (..._args: any[]) => Response.json({ combinedPhrases: [{ text: 'a dosa please' }] }));
-    vi.stubGlobal('fetch', get);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('a-pass')));
     try {
-      const r = await call('POST', '/api/voice/listen?language=en-IN', { cookie, raw: 'sound', headers: { 'content-type': 'audio/webm;codecs=opus' } });
-      expect(r).toMatchObject({ status: 200, body: { text: 'a dosa please' } });
-      expect(await get.mock.calls[0][1].body.get('audio').text()).toBe('sound');
+      const r = await call('POST', '/api/voice/listen', { cookie });
+      expect(r).toMatchObject({ status: 200, body: { token: 'a-pass', region: 'westus2' } });
+      expect(JSON.stringify(r.body)).not.toContain('the-key');
     } finally {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();

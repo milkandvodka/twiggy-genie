@@ -50,7 +50,7 @@ STYLE
 - Politely decline anything that isn't about food or orders.`;
 
 /** The facts of this moment. Kept after the fixed part so that part can be cached by the model's provider. */
-export async function buildInstructions(db: Db, user: User, how: { spoken: boolean; writesIn?: string; meaning?: string | null; oneShare?: string[] }): Promise<string> {
+export async function buildInstructions(db: Db, user: User, how: { writesIn?: string; meaning?: string | null; oneShare?: string[] }): Promise<string> {
   const [cart, usual, weather] = await Promise.all([viewCart(db, user), usualDishes(db, user), currentWeather(user.city)]);
   const time = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', hour: 'numeric', minute: '2-digit' });
   return [
@@ -68,6 +68,5 @@ export async function buildInstructions(db: Db, user: User, how: { spoken: boole
     ...(how.oneShare?.length ? [`- These diets hold only for one person’s share: ${how.oneShare.map(w => JSON.stringify(w)).join(', ')}. The tools don’t check that, so choose a dish for that person that fits, going by what the tools say about it.`] : []),
     ...(how.writesIn ? [`- The user writes in ${how.writesIn}. Write the whole reply in that, too.`] : []),
     ...(how.meaning ? [`- Their last message means: ${JSON.stringify(how.meaning)}`] : []),
-    ...(how.spoken ? ['- The user is speaking to you and your reply will be read aloud. Write it the way people talk: no lists, symbols, emoji or order numbers, and exact amounts in words, never rounded, such as "two hundred rupees" in their language.'] : []),
   ].join('\n');
 }

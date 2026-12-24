@@ -63,7 +63,7 @@ const reads = (reading: object) => new MockLanguageModelV4({
   }),
 });
 
-async function say(text: string, model = scripted({ say: 'Done.' }), reading: object | MockLanguageModelV4 = {}, more: { confirmed?: boolean; spoken?: boolean } = {}) {
+async function say(text: string, model = scripted({ say: 'Done.' }), reading: object | MockLanguageModelV4 = {}, more: { confirmed?: boolean } = {}) {
   let message: UIMessage | undefined;
   const reader = reading instanceof MockLanguageModelV4 ? reading : reads(reading);
   const stream = await chat({ db, user, text, model, reader, ...more });
@@ -400,14 +400,6 @@ describe('what the model is told', () => {
     expect(prompt(model)).toMatch(/writes in Hindi in Latin letters/);
     expect(prompt(model)).toMatch(/means: .{1,2}something spicy, without soy/);
     expect(prompt(model)).toMatch(/allergies soy/);
-  });
-
-  test('how to talk when it will be read aloud', async () => {
-    const [typed, spoken] = [scripted({ say: 'ok' }), scripted({ say: 'ok' })];
-    await say('hello', typed);
-    await say('hello', spoken, {}, { spoken: true });
-    expect(prompt(typed)).not.toContain('read aloud');
-    expect(prompt(spoken)).toContain('read aloud');
   });
 });
 

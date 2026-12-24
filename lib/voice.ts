@@ -1,20 +1,20 @@
 /**
- * Speech in (Azure) and out (Sarvam, made for Indian voices and mixed Hindi and English). Both run on the server, so
- * the keys never reach a browser, and both are counted, because every call uses paid or limited quota. The chat works
- * the same without them.
+ * Speech in (Azure) and out (Sarvam, made for Indian voices and mixed Hindi and English). The keys stay here: to listen,
+ * the browser gets a pass that expires, and speaking runs on the server. Both are counted, because every call uses paid
+ * or limited quota. The chat works the same without them.
  */
 import * as z from 'zod';
 import type { User } from './auth';
 import type { Db } from './db';
 import { AppError } from './errors';
-import { LANGUAGES } from './languages';
+import { HEARD, LANGUAGES } from './languages';
 import { parse } from './profile';
 
 export const canListen = () => Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION);
 const canSpeak = () => Boolean(process.env.SARVAM_API_KEY);
 
 /** Calls per day. New accounts are free to make, so the limit for everyone is the one that protects the quota. */
-const DAILY = { listen: { each: 100, everyone: 1000 }, speak: { each: 40, everyone: 300 } };
+const DAILY = { listen: { each: 100, everyone: 1000 }, speak: { each: 80, everyone: 600 } };
 const TIMEOUT_MS = 15_000;
 
 async function count(db: Db, user: User, kind: keyof typeof DAILY): Promise<void> {
@@ -31,7 +31,7 @@ async function count(db: Db, user: User, kind: keyof typeof DAILY): Promise<void
 const unavailable = () => new AppError('UNAVAILABLE', 'Voice isn’t available right now. You can still type.');
 
 /** Calls a speech service. Whatever goes wrong there is logged here and stays private. */
-async function ask(get: typeof fetch, url: string, init: RequestInit, whenBusy: 'give up' | 'try again' = 'give up'): Promise<any> {
+async function ask(get: typeof fetch, url: string, init: RequestInit, whenBusy: 'give up' | 'try again' = 'give up'): Promise<Response> {
   const send = () => get(url, { ...init, method: 'POST', signal: AbortSignal.timeout(TIMEOUT_MS) });
   try {
     let response = await send();
@@ -40,7 +40,7 @@ async function ask(get: typeof fetch, url: string, init: RequestInit, whenBusy: 
       response = await send();
     }
     if (!response.ok) throw new Error(`${new URL(url).host} answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
-    return await response.json();
+    return response;
   } catch (error) {
     console.error(error);
     throw unavailable();
@@ -49,15 +49,14 @@ async function ask(get: typeof fetch, url: string, init: RequestInit, whenBusy: 
 
 // ---------------------------------------------------------------- listening
 
-const MAX_AUDIO_BYTES = 1_000_000; // the page stops recording after 20 seconds, which is far less than this
-
-const SOUND_TYPES = ['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/wav'];
-
-const recording = z.object({
-  audio: z.instanceof(Uint8Array).refine(a => a.length > 0, 'Nothing was recorded').refine(a => a.length <= MAX_AUDIO_BYTES, 'That recording is too long'),
-  type: z.string().refine(t => SOUND_TYPES.includes(t.split(';')[0]), 'Send a sound recording'),
-  language: z.enum(['en-IN', 'hi-IN']),
-});
+/** What a browser needs to send its microphone straight to Azure and get words back while the user is still talking. */
+export interface Hearing {
+  /** Works for ten minutes, and only for speech. The key itself never leaves the server. */
+  token: string;
+  region: string;
+  languages: readonly string[];
+  phrases: string[];
+}
 
 /** Every kind of dish on the menus, so that "dabeli" isn't heard as "the belly". */
 async function dishNames(db: Db): Promise<string[]> {
@@ -65,24 +64,21 @@ async function dishNames(db: Db): Promise<string[]> {
   return rows.map(r => r.name);
 }
 
-export async function listen(db: Db, user: User, input: z.input<typeof recording>, get: typeof fetch = fetch): Promise<{ text: string }> {
-  const { audio, type, language } = parse(recording, input);
+export async function listen(db: Db, user: User, get: typeof fetch = fetch): Promise<Hearing> {
   if (!canListen()) throw unavailable();
+  const region = process.env.AZURE_SPEECH_REGION!;
   const [phrases] = await Promise.all([dishNames(db), count(db, user, 'listen')]);
-  const body = new FormData();
-  body.set('audio', new Blob([audio as Uint8Array<ArrayBuffer>], { type }), 'speech');
-  body.set('definition', JSON.stringify({ locales: [language], phraseList: { phrases } }));
-  const heard = await ask(get, `https://${process.env.AZURE_SPEECH_REGION}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15`, {
-    headers: { 'Ocp-Apim-Subscription-Key': process.env.AZURE_SPEECH_KEY! }, body,
-  }, 'try again'); // Azure is sometimes busy for a moment, and the user shouldn't have to say it again
-  return { text: heard.combinedPhrases?.[0]?.text?.trim() ?? '' };
+  const response = await ask(get, `https://${region}.api.cognitive.microsoft.com/sts/v1.0/issueToken`, {
+    headers: { 'Ocp-Apim-Subscription-Key': process.env.AZURE_SPEECH_KEY! },
+  }, 'try again'); // Azure is sometimes busy for a moment
+  return { token: await response.text(), region, languages: HEARD, phrases };
 }
 
 // ---------------------------------------------------------------- speaking
 
 const MAX_SPOKEN = 500;
 
-/** As many whole sentences as fit. Genie writes spoken replies short, so this only guards the quota. */
+/** As many whole sentences as fit. Replies are short, so this only guards the quota. */
 function shorten(text: string, language: string): string {
   if (text.length <= MAX_SPOKEN) return text;
   let kept = '';
@@ -95,16 +91,17 @@ function shorten(text: string, language: string): string {
 
 const speech = z.object({ text: z.string().trim().min(1, 'There is nothing to say').max(5000), language: z.enum(LANGUAGES) });
 
-/** Returns an MP3. The text was written to be heard, and the language is the one the user speaks. */
+/** Returns an MP3 of part of a reply, in the language the user speaks. */
 export async function speak(db: Db, user: User, input: unknown, get: typeof fetch = fetch): Promise<Uint8Array<ArrayBuffer>> {
   const { text, language } = parse(speech, input);
   if (!canSpeak()) throw unavailable();
   await count(db, user, 'speak');
-  const spoken = await ask(get, 'https://api.sarvam.ai/text-to-speech', {
+  const response = await ask(get, 'https://api.sarvam.ai/text-to-speech', {
     headers: { 'api-subscription-key': process.env.SARVAM_API_KEY!, 'Content-Type': 'application/json' },
-    // The language is sent under its current and its older name.
-    body: JSON.stringify({ text: shorten(text, language), language_code: language, target_language_code: language, model: 'bulbul:v3', output_audio_codec: 'mp3' }),
+    // The language is sent under its current and its older name. Preprocessing turns "₹272" into words.
+    body: JSON.stringify({ text: shorten(text, language), language_code: language, target_language_code: language, model: 'bulbul:v3', output_audio_codec: 'mp3', enable_preprocessing: true }),
   });
-  if (!spoken.audios?.[0]) throw unavailable();
-  return new Uint8Array(Buffer.from(spoken.audios[0], 'base64'));
+  const { audios } = await response.json();
+  if (!audios?.[0]) throw unavailable();
+  return new Uint8Array(Buffer.from(audios[0], 'base64'));
 }

@@ -66,15 +66,13 @@ interface ChatInput {
   text: string;
   /** The user pressed the button that places the order they were shown. There is nothing to interpret then. */
   confirmed?: boolean;
-  /** The user spoke, so the reply will be read aloud. */
-  spoken?: boolean;
   /** Tests pass a scripted model, and one that reads. */
   model?: LanguageModel;
   reader?: LanguageModel;
 }
 
 /** Answers one message. The reply streams out, and is saved once it is complete. */
-export async function chat({ db, user, text: input, confirmed, spoken = false, model, reader }: ChatInput): Promise<ReadableStream<UIMessageChunk>> {
+export async function chat({ db, user, text: input, confirmed, model, reader }: ChatInput): Promise<ReadableStream<UIMessageChunk>> {
   const text = parse(messageText, input);
   const started = Date.now();
   void currentWeather(user.city); // needed further on; it can load while the message is being read
@@ -98,7 +96,7 @@ export async function chat({ db, user, text: input, confirmed, spoken = false, m
         transport: { type: 'http', url: 'http://twiggy.internal/mcp', fetch: (url, init) => handler.fetch(new Request(url, init)) },
       });
       try {
-        const turn = new Turn({ db, user: eater, spoken, reading, messages: [...history, message], writer: c => writer.write(c), client, model });
+        const turn = new Turn({ db, user: eater, reading, messages: [...history, message], writer: c => writer.write(c), client, model });
         if (pending && (confirmed || reading?.agrees)) await turn.placeOrder(pending);
         else await turn.think();
         writer.write({ type: 'message-metadata', messageMetadata: { ...turn.usage(), language: reading?.language, limits: reading?.limits, failed: turn.failed, ms: Date.now() - started } });
@@ -148,7 +146,6 @@ type Client = Awaited<ReturnType<typeof createMCPClient>>;
 interface TurnInput {
   db: Db;
   user: User;
-  spoken: boolean;
   reading: Reading | null;
   messages: UIMessage[];
   writer: (chunk: UIMessageChunk) => void;
@@ -230,7 +227,7 @@ class Turn {
   }
 
   private instructions(): Promise<string> {
-    return buildInstructions(this.o.db, this.o.user, { spoken: this.o.spoken, writesIn: this.o.reading?.writesIn, meaning: this.o.reading?.meaning, oneShare: this.o.reading?.oneShare });
+    return buildInstructions(this.o.db, this.o.user, { writesIn: this.o.reading?.writesIn, meaning: this.o.reading?.meaning, oneShare: this.o.reading?.oneShare });
   }
 
   private async stream(instructions: string, tools?: ToolSet, then: ModelMessage[] = []) {

@@ -19,59 +19,48 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-const clip = (bytes = 2000) => new Uint8Array(bytes);
-const azure = (body: object, status = 200) => vi.fn(async (..._args: any[]) => Response.json(body, { status }));
-const heard = (text: string) => azure({ combinedPhrases: [{ text }] });
+const azure = (body: string, status = 200) => vi.fn(async (..._args: any[]) => new Response(body, { status }));
 const sarvam = () => vi.fn(async (..._args: any[]) => Response.json({ audios: [Buffer.from('mp3 bytes').toString('base64')] }));
 
 describe('listening', () => {
-  const say = (get: any, over = {}) => listen(db, user, { audio: clip(), type: 'audio/webm;codecs=opus', language: 'en-IN', ...over }, get);
-
-  test('sends the recording and the chosen language, and returns the words', async () => {
-    const get = heard('Something spicy under ₹300.');
-    expect(await say(get, { language: 'hi-IN' })).toEqual({ text: 'Something spicy under ₹300.' });
+  test('gives the browser a short-lived pass, never the key', async () => {
+    const get = azure('a-pass');
+    const pass = await listen(db, user, get as any);
+    expect(pass).toMatchObject({ token: 'a-pass', region: 'westus2' });
+    expect(JSON.stringify(pass)).not.toContain('azure-secret');
     const [url, init] = get.mock.calls[0];
-    expect(url).toMatch(/^https:\/\/westus2\.api\.cognitive\.microsoft\.com\/speechtotext\/transcriptions:transcribe\?/);
+    expect(url).toBe('https://westus2.api.cognitive.microsoft.com/sts/v1.0/issueToken');
     expect(init.headers['Ocp-Apim-Subscription-Key']).toBe('azure-secret');
-    const definition = JSON.parse(init.body.get('definition'));
-    expect(definition.locales).toEqual(['hi-IN']);
-    expect(definition.phraseList.phrases).toContain('Pav Bhaji');
-    expect((init.body.get('audio') as Blob).size).toBe(2000);
   });
 
-  test('silence is an empty text, not an error', async () => {
-    expect(await say(azure({ combinedPhrases: [] }))).toEqual({ text: '' });
+  test('listens for ten languages at once and knows the words on the menus', async () => {
+    const { languages, phrases } = await listen(db, user, azure('a-pass') as any);
+    expect(languages).toHaveLength(10); // the most that Azure takes
+    expect(languages).toEqual(expect.arrayContaining(['en-IN', 'hi-IN', 'ta-IN', 'bn-IN']));
+    expect(phrases).toContain('Pav Bhaji');
+    expect(phrases.some(p => p.includes('('))).toBe(false);
   });
 
-  test.each([
-    ['another kind of file', { type: 'text/html' }], ['no recording', { audio: clip(0) }], ['a huge recording', { audio: clip(1_000_001) }],
-    ['a language we don’t offer', { language: 'fr-FR' }],
-  ])('refuses %s without calling the service', async (_name, over) => {
-    const get = heard('x');
-    await expect(say(get, over)).rejects.toMatchObject({ code: 'INVALID_INPUT' });
-    expect(get).not.toHaveBeenCalled();
-  });
-
-  test.each([
-    ['refuses', azure({ message: 'key azure-secret is over quota' }, 429)],
-    ['is down', vi.fn(async () => { throw new Error('azure-secret'); })],
-  ])('when the service %s, says so without the details', async (_name, get) => {
-    const error = await say(get).catch(e => e);
-    expect(error).toMatchObject({ code: 'UNAVAILABLE', status: 503 });
-    expect(error.message).not.toContain('secret');
-  });
-
-  test.each([429, 503])('a busy service (%i) gets the recording a second time, so nobody has to repeat themselves', async busy => {
-    const get = heard('ek vada pav');
-    get.mockResolvedValueOnce(Response.json({ code: 'TooManyRequests' }, { status: busy }));
-    expect(await say(get)).toEqual({ text: 'ek vada pav' });
+  test.each([429, 503])('a busy service (%i) is asked a second time', async busy => {
+    const get = azure('a-pass');
+    get.mockResolvedValueOnce(new Response('busy', { status: busy }));
+    expect((await listen(db, user, get as any)).token).toBe('a-pass');
     expect(get).toHaveBeenCalledTimes(2);
   });
 
   test('a refusal that will not change is not repeated', async () => {
-    const get = azure({}, 401);
-    await expect(say(get)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    const get = azure('', 401);
+    await expect(listen(db, user, get as any)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['refuses', azure('key azure-secret is over quota', 429)],
+    ['is down', vi.fn(async () => { throw new Error('azure-secret'); })],
+  ])('when the service %s, says so without the details', async (_name, get) => {
+    const error = await listen(db, user, get as any).catch(e => e);
+    expect(error).toMatchObject({ code: 'UNAVAILABLE', status: 503 });
+    expect(error.message).not.toContain('secret');
   });
 });
 
@@ -83,7 +72,7 @@ describe('speaking', () => {
     expect(Buffer.from(await speak(db, user, hi, get as any)).toString()).toBe('mp3 bytes');
     const [url, init] = get.mock.calls[0];
     expect(url).toBe('https://api.sarvam.ai/text-to-speech');
-    expect(JSON.parse(init.body)).toMatchObject({ text: hi.text, language_code: 'en-IN', output_audio_codec: 'mp3' });
+    expect(JSON.parse(init.body)).toMatchObject({ text: hi.text, language_code: 'en-IN', output_audio_codec: 'mp3', enable_preprocessing: true });
   });
 
   test('speaks the language it is told', async () => {
@@ -125,25 +114,25 @@ describe('limits', () => {
   const hi = { text: 'Hi', language: 'en-IN' };
 
   test('one person can’t use up the day', async () => {
-    await db.query(`insert into voice_usage (user_id, kind) select $1, 'speak' from generate_series(1, 40)`, [user.id]);
+    await db.query(`insert into voice_usage (user_id, kind) select $1, 'speak' from generate_series(1, 80)`, [user.id]);
     const get = sarvam();
     await expect(speak(db, user, hi, get as any)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
     expect(get).not.toHaveBeenCalled();
     const other = (await createEvalUser(db, { diet: 'veg', city: 'Pune' })).user;
     await speak(db, other, hi, get as any);
-    expect((await listen(db, user, { audio: clip(), type: 'audio/mp4', language: 'en-IN' }, heard('hi') as any)).text).toBe('hi');
+    expect((await listen(db, user, azure('a-pass') as any)).token).toBe('a-pass');
   });
 
   test('neither can many new accounts', async () => {
     const other = (await createEvalUser(db, { diet: 'veg', city: 'Pune' })).user;
-    await db.query(`insert into voice_usage (user_id, kind) select $1, 'speak' from generate_series(1, 300)`, [other.id]);
+    await db.query(`insert into voice_usage (user_id, kind) select $1, 'speak' from generate_series(1, 600)`, [other.id]);
     await expect(speak(db, user, hi, sarvam() as any)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
   });
 
   test('without keys, both say they are unavailable', async () => {
     vi.stubEnv('AZURE_SPEECH_KEY', '');
     vi.stubEnv('SARVAM_API_KEY', '');
-    await expect(listen(db, user, { audio: clip(), type: 'audio/webm', language: 'en-IN' }, heard('x') as any)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    await expect(listen(db, user, azure('x') as any)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     await expect(speak(db, user, hi, sarvam() as any)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
   });
 });
