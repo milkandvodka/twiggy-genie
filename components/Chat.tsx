@@ -3,17 +3,16 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { announceChange, api, useApi } from '@/lib/client';
+import type { Preview } from '@/lib/schemas';
 import { awaitsYes, describeTool, textOf, worthSaying } from '@/lib/trace';
+import { rupees } from './marks';
 import { Tracking } from './Tracking';
 import { useVoice, type VoiceLanguage } from './useVoice';
 
 const transport = new DefaultChatTransport({
   api: '/api/chat',
   // The server keeps the conversation, so only the new message travels.
-  prepareSendMessagesRequest: ({ messages }) => {
-    const part = messages.at(-1)?.parts.find(p => p.type === 'text');
-    return { body: { text: part?.type === 'text' ? part.text : '' } };
-  },
+  prepareSendMessagesRequest: ({ messages, body }) => ({ body: { ...body, text: textOf(messages.at(-1)?.parts ?? []) } }),
 });
 
 export function Chat({ name, history, canListen }: { name: string; history: UIMessage[]; canListen: boolean }) {
@@ -26,15 +25,15 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
   const busy = status === 'submitted' || status === 'streaming';
   const last = messages.at(-1);
 
-  const send = useCallback((text: string, aloud = false) => {
+  const send = useCallback((text: string, how: { spoken?: boolean; confirmed?: boolean } = {}) => {
     if (!text.trim()) return;
-    spoken.current = aloud;
+    spoken.current = Boolean(how.spoken);
     clearError();
-    void sendMessage({ text: text.trim() });
+    void sendMessage({ text: text.trim() }, { body: how });
     setDraft('');
   }, [sendMessage, clearError]);
 
-  const voice = useVoice(language, useCallback((text: string) => send(text, true), [send]));
+  const voice = useVoice(language, useCallback((text: string) => send(text, { spoken: true }), [send]));
 
   // The bill follows along as each tool finishes, not only at the end of the reply.
   const finishedTools = last?.parts.filter(p => p.type === 'dynamic-tool' && p.state === 'output-available').length ?? 0;
@@ -51,8 +50,8 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
   useEffect(() => {
     if (status !== 'ready' || !spoken.current || last?.role !== 'assistant') return;
     spoken.current = false;
-    void speak(worthSaying(last));
-  }, [status, last, speak]);
+    void speak(worthSaying(last), (last.metadata as { language?: string } | undefined)?.language ?? language);
+  }, [status, last, speak, language]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -85,7 +84,7 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
           {error && <p className="problem mt-4" role="alert">{readError(error)}</p>}
           {!busy && awaitsYes(last) && (
             <div className="mt-4 flex flex-wrap gap-2">
-              <button className="btn-main" onClick={() => send('Yes, place it')}>Yes, place it</button>
+              <button className="btn-main" onClick={() => send('Yes, place it', { confirmed: true })}>Yes, place it</button>
               <button className="btn-quiet" onClick={() => send('No, not this')}>No, not this</button>
             </div>
           )}
@@ -131,6 +130,7 @@ function Message({ message }: { message: UIMessage }) {
   if (message.role === 'user') {
     return <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-turmeric-soft px-4 py-2 [overflow-wrap:anywhere]">{textOf(message.parts)}</p>;
   }
+  const lastPreview = message.parts.findLast(p => p.type === 'dynamic-tool' && p.toolName === 'preview_order');
   return (
     <div className="space-y-3">
       {message.parts.map((part, i) => {
@@ -146,6 +146,7 @@ function Message({ message }: { message: UIMessage }) {
               </summary>
               <pre className="mt-2 max-h-72 overflow-auto rounded-lg bg-white p-3 text-xs">{`${part.toolName} ${JSON.stringify(part.input, null, 2)}\n\n${JSON.stringify(output?.structuredContent ?? output?.content ?? 'Waiting', null, 2)}`}</pre>
             </details>
+            {part === lastPreview && !output?.isError && output && <PreviewCard preview={output.structuredContent} />}
             {part.toolName === 'place_order' && output && !output.isError && <Tracking initial={output.structuredContent} />}
           </div>
         );
@@ -154,16 +155,31 @@ function Message({ message }: { message: UIMessage }) {
   );
 }
 
+/** Exactly what a yes would order, from the server and not from the model's words. */
+function PreviewCard({ preview: p }: { preview: Preview }) {
+  return (
+    <section aria-label="Order preview" className="max-w-md rounded-xl bg-white p-4 [overflow-wrap:anywhere]">
+      <p className="font-semibold">{p.restaurant?.name}</p>
+      <ul className="mt-2 space-y-1">
+        {p.items.map(i => <li key={i.dish_id} className="flex justify-between gap-4"><span>{i.quantity} × {i.name}</span><span>{rupees(i.line_total)}</span></li>)}
+      </ul>
+      <p className="mt-2 flex justify-between gap-4 border-t border-steel-line pt-2 font-semibold"><span>Total</span><span>{rupees(p.total)}</span></p>
+      <p className="mt-2 text-ink-soft">About {p.eta_minutes} minutes, to {p.address}</p>
+      {p.warnings.map(w => <p key={w} className="mt-2 text-chilli">{w}</p>)}
+    </section>
+  );
+}
+
 /** Just the formatting Genie uses: paragraphs, "- " lists and **bold**. React escapes everything else. */
 function Rich({ text }: { text: string }) {
-  const bold = (s: string) => s.split(/\*\*(.+?)\*\*/).map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t));
+  const bold = (s: string) => s.split('**').map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t));
   return (
     <div className="max-w-[65ch] space-y-2 [overflow-wrap:anywhere]">
-      {text.split(/\n{2,}/).filter(b => b.trim()).map((block, i) => {
-        const lines = block.split('\n');
-        return lines.every(l => /^[-*•] /.test(l))
+      {text.split('\n\n').filter(b => b.trim()).map((block, i) => {
+        const lines = block.trim().split('\n');
+        return lines.every(l => l.startsWith('- '))
           ? <ul key={i} className="space-y-1 border-l-2 border-steel-line pl-3">{lines.map((l, j) => <li key={j}>{bold(l.slice(2))}</li>)}</ul>
-          : <p key={i} className="whitespace-pre-wrap">{bold(block)}</p>;
+          : <p key={i} className="whitespace-pre-wrap">{bold(block.trim())}</p>;
       })}
     </div>
   );
