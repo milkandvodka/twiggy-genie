@@ -37,6 +37,8 @@ const routes = {
   '/api/suggestions': () => import('@/app/api/suggestions/route'),
   '/api/group': () => import('@/app/api/group/route'),
   '/api/orders/[id]/events': () => import('@/app/api/orders/[id]/events/route'),
+  '/api/voice/listen': () => import('@/app/api/voice/listen/route'),
+  '/api/voice/speak': () => import('@/app/api/voice/speak/route'),
   '/api/chat': () => import('@/app/api/chat/route'),
   '/api/orders': () => import('@/app/api/orders/route'),
   '/api/orders/preview': () => import('@/app/api/orders/preview/route'),
@@ -94,6 +96,23 @@ describe('sign-in', () => {
     const [a, b] = [await call('POST', '/api/auth/demo'), await call('POST', '/api/auth/demo')];
     const ids = await Promise.all([a, b].map(async r => (await call('GET', '/api/profile', { cookie: cookieOf(r.setCookie) })).body.id));
     expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  test('voice needs an account and passes the recording on untouched', async () => {
+    expect((await call('POST', '/api/voice/listen?language=en-IN', { raw: 'sound' })).status).toBe(401);
+    expect((await call('POST', '/api/voice/speak', { body: { text: 'Hi' } })).status).toBe(401);
+    vi.stubEnv('AZURE_SPEECH_KEY', 'k');
+    vi.stubEnv('AZURE_SPEECH_REGION', 'westus2');
+    const get = vi.fn(async (..._args: any[]) => Response.json({ combinedPhrases: [{ text: 'a dosa please' }] }));
+    vi.stubGlobal('fetch', get);
+    try {
+      const r = await call('POST', '/api/voice/listen?language=en-IN', { cookie, raw: 'sound', headers: { 'content-type': 'audio/webm;codecs=opus' } });
+      expect(r).toMatchObject({ status: 200, body: { text: 'a dosa please' } });
+      expect(await get.mock.calls[0][1].body.get('audio').text()).toBe('sound');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   test('logging out ends the session on the server too', async () => {
