@@ -189,5 +189,5 @@ erDiagram
 - `npm test` runs the whole suite on Postgres compiled to WebAssembly, so it needs no setup. With `TEST_DATABASE_URL` it runs the same tests on a real server, where simultaneous orders really are simultaneous. CI does both.
 - The MCP tests use the official client against the real HTTP handler, on the current and the older protocol versions.
 - The agent tests use a scripted model and a scripted reader that do exactly what a test says, including misbehaving. They show that the rules hold whatever a model answers. Whether the real one answers well is what the evals measure. The voice tests use stand-ins for both speech services, so they never cost credits.
-- `npm run evals:understanding` asks the real model what 58 messages, words and profiles mean.
+- `npm run evals:understanding` asks the real model what 59 messages, words and profiles mean.
 - `npm run mcp-check` and `npm run evals` test a running deployment. See the README.
