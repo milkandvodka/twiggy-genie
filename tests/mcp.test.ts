@@ -1,8 +1,10 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import type { Db } from '@/lib/db';
 import { handleEvalToken, handleMcp } from '@/lib/mcp-http';
 import { createTestDb } from './helpers';
+
+vi.mock('@/lib/ask', () => ({ ask: async () => { throw new Error('No model in this test'); } }));
 
 let db: Db;
 beforeAll(async () => {
@@ -126,9 +128,9 @@ describe('ordering over MCP', () => {
 
   test('an allergy that is only in the request can be enforced too', async () => {
     const call = await session();
-    const { error } = await call('add_to_cart', { dish_id: 'D0003', exclude_allergens: ['nuts'] });
+    const { error } = await call('add_to_cart', { dish_id: 'D0003', exclude_allergens: ['Tree nuts'] });
     expect(error).toMatchObject({ code: 'ALLERGEN_CONFLICT', message: expect.stringMatching(/tree nut/) });
-    expect((await call('add_to_cart', { dish_id: 'D0001', exclude_allergens: ['nuts'] })).items).toHaveLength(1);
+    expect((await call('add_to_cart', { dish_id: 'D0001', exclude_allergens: ['Tree nuts'] })).items).toHaveLength(1);
   });
 
   test.each([

@@ -1,9 +1,12 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { createEvalUser, type User } from '@/lib/auth';
 import { addToCart, clearCart, viewCart } from '@/lib/cart';
 import type { Db } from '@/lib/db';
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from '@/lib/orders';
 import { createTestDb } from './helpers';
+
+// The one word these tests use that isn't among the tracked allergens.
+vi.mock('@/lib/ask', () => ({ ask: async () => ({ answer: { words: [{ word: 'sesame', means: [] }] } }) }));
 
 let db: Db;
 beforeAll(async () => {

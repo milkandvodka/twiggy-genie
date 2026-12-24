@@ -3,7 +3,8 @@ import { promisify } from 'node:util';
 import * as z from 'zod';
 import type { Db } from './db';
 import { AppError } from './errors';
-import { parse, parseProfile, type Profile } from './profile';
+import { parse, type Profile } from './profile';
+import { readProfile } from './understand';
 
 export interface User extends Profile {
   id: string;
@@ -49,7 +50,7 @@ const loginSchema = z.object({ email, password: z.string().max(200) });
 
 export async function signup(db: Db, input: unknown): Promise<User> {
   const { email, password, name, profile } = parse(signupSchema, input);
-  return createUser(db, { kind: 'web', email, passwordHash: await hashPassword(password), name, profile: parseProfile(profile) });
+  return createUser(db, { kind: 'web', email, passwordHash: await hashPassword(password), name, profile: await readProfile(db, profile) });
 }
 
 export async function login(db: Db, input: unknown): Promise<User> {
@@ -110,8 +111,8 @@ export async function updateProfile(db: Db, user: User, input: unknown): Promise
   const changes = parse(z.record(z.string(), z.unknown()), input);
   const { name } = parse(nameSchema, changes);
   const { address, lat, lng, ...rest } = user;
-  const sameCity = changes.city === undefined || parseProfile({ ...rest, city: changes.city }).city === user.city;
-  const p = parseProfile({ ...rest, ...(sameCity ? { address, lat, lng } : {}), ...changes });
+  const sameCity = changes.city === undefined || (await readProfile(db, { ...rest, city: changes.city })).city === user.city;
+  const p = await readProfile(db, { ...rest, ...(sameCity ? { address, lat, lng } : {}), ...changes });
   return db.tx(async tx => {
     const [updated] = await tx.query<User>(
       `update users set name = $2, diet = $3, allergens = $4, city = $5, address = $6, lat = $7, lng = $8, budget = $9
@@ -126,7 +127,7 @@ export async function updateProfile(db: Db, user: User, input: unknown): Promise
 
 /** For POST /api/eval/token: a brand-new user with the given profile, and a bearer token for it. */
 export async function createEvalUser(db: Db, profileInput: unknown): Promise<{ token: string; user: User }> {
-  const user = await createUser(db, { kind: 'eval', name: 'Eval user', profile: parseProfile(profileInput) });
+  const user = await createUser(db, { kind: 'eval', name: 'Eval user', profile: await readProfile(db, profileInput) });
   const { token } = await issueToken(db, user.id, 'mcp', 'eval', EVAL_TOKEN_DAYS);
   return { token, user };
 }

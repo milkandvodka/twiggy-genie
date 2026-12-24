@@ -41,28 +41,6 @@ export function blockReasons(eater: Eater, dish: DishFacts): BlockReason[] {
   return reasons;
 }
 
-/** Everyday words for the seven allergens the dataset tracks. Keys are singular, lower case, with underscores. */
-const ALIASES: Record<string, string[]> = {
-  nut: ['peanut', 'tree_nut'], groundnut: ['peanut'], peanut_butter: ['peanut'], treenut: ['tree_nut'],
-  almond: ['tree_nut'], cashew: ['tree_nut'], cashew_nut: ['tree_nut'], cashewnut: ['tree_nut'], walnut: ['tree_nut'],
-  pistachio: ['tree_nut'], hazelnut: ['tree_nut'], pecan: ['tree_nut'], macadamia: ['tree_nut'],
-  milk: ['dairy'], milk_product: ['dairy'], dairy_product: ['dairy'], lactose: ['dairy'], casein: ['dairy'], whey: ['dairy'],
-  paneer: ['dairy'], cheese: ['dairy'], ghee: ['dairy'], butter: ['dairy'], curd: ['dairy'], yogurt: ['dairy'], yoghurt: ['dairy'], cream: ['dairy'],
-  wheat: ['gluten'], maida: ['gluten'], barley: ['gluten'], rye: ['gluten'],
-  soya: ['soy'], soybean: ['soy'], soya_bean: ['soy'], tofu: ['soy'],
-  shell_fish: ['shellfish'], prawn: ['shellfish'], shrimp: ['shellfish'], crab: ['shellfish'], lobster: ['shellfish'],
-  crustacean: ['shellfish'], seafood: ['shellfish'],
-  doodh: ['dairy'], moongfali: ['peanut'], mungfali: ['peanut'], kaju: ['tree_nut'], badam: ['tree_nut'], anda: ['egg'], ande: ['egg'],
-  jhinga: ['shellfish'], gehu: ['gluten'],
-  दूध: ['dairy'], मूंगफली: ['peanut'], काजू: ['tree_nut'], बादाम: ['tree_nut'], अंडा: ['egg'], अंडे: ['egg'], सोया: ['soy'],
-  झींगा: ['shellfish'], गेहूं: ['gluten'], ग्लूटेन: ['gluten'],
-};
-
-export function normalizeAllergens(input: string[]): string[] {
-  const words = input.map(a => a.trim().toLowerCase().replace(/[\s-]+/g, '_').replace(/(?<!u)s$/, '')).filter(Boolean);
-  return [...new Set(words.flatMap(w => ALIASES[w] ?? [w]))];
-}
-
 /** Allergens we store but can't check, because no dish in the dataset says anything about them. */
 export function untrackedAllergens(allergens: string[]): string[] {
   return allergens.filter(a => !(ALLERGENS as readonly string[]).includes(a));

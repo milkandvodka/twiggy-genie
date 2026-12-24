@@ -3,8 +3,9 @@ import { RESTAURANT_COLUMNS } from './catalog';
 import type { Db } from './db';
 import { AppError } from './errors';
 import { parse } from './profile';
-import { blockReasons, DIET_LABEL, normalizeAllergens, untrackedAllergens, type DishFacts } from './rules';
+import { blockReasons, DIET_LABEL, untrackedAllergens, type DishFacts } from './rules';
 import { addInput, MAX_PER_DISH, type AddInput, type Cart } from './schemas';
+import { understandAllergens } from './understand';
 
 export const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
@@ -38,6 +39,7 @@ export async function lockCart(tx: Db, userId: string) {
 /** `addedBy` is the friend's name when the dish comes in through a group link. */
 export async function addToCart(db: Db, user: User, input: AddInput, addedBy?: string): Promise<Cart> {
   const { dish_id, quantity, mode, replace_cart, exclude_allergens = [] } = parse(addInput, input);
+  const eater = { ...user, allergens: [...user.allergens, ...(await understandAllergens(db, exclude_allergens))] };
   return db.tx(async tx => {
     const cart = await lockCart(tx, user.id);
     const [dish] = await tx.query<OrderableDish & { restaurant_id: string }>(
@@ -49,7 +51,7 @@ export async function addToCart(db: Db, user: User, input: AddInput, addedBy?: s
     if (quantity === 0) {
       await tx.query('delete from cart_items where user_id = $1 and dish_id = $2', [user.id, dish_id]);
     } else {
-      assertOrderable({ ...user, allergens: [...user.allergens, ...normalizeAllergens(exclude_allergens)] }, dish);
+      assertOrderable(eater, dish);
       if (cart.restaurant_id && cart.restaurant_id !== dish.restaurant_id && !replace_cart) {
         throw new AppError('DIFFERENT_RESTAURANT',
           `The cart has dishes from another restaurant (${cart.restaurant_id}), and one order comes from one restaurant. To start over with ${dish.restaurant_name}, use replace_cart.`);
@@ -103,7 +105,7 @@ export async function viewCart(db: Db, user: User, maxTotal?: number): Promise<C
   const budget = Math.min(user.budget ?? Infinity, maxTotal ?? Infinity);
   const overBudget = total > budget;
 
-  const warnings: string[] = []; // the budget comes first; Genie's own preview relies on that
+  const warnings: string[] = [];
   if (overBudget) warnings.push(`The total of ${rupees(total)} is above the budget of ${rupees(budget)}.`);
   if (restaurant && restaurant.city !== user.city) warnings.push(`${restaurant.name} is in ${restaurant.city} and doesn't deliver to ${user.city}.`);
   if (restaurant && !restaurant.is_open) warnings.push(`${restaurant.name} has closed.`);

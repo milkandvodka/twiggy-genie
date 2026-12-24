@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { AppError } from '@/lib/errors';
 import { parseProfile } from '@/lib/profile';
-import { blockReasons, normalizeAllergens, untrackedAllergens, type Diet } from '@/lib/rules';
+import { blockReasons, untrackedAllergens, type Diet } from '@/lib/rules';
 
 const dish = (over = {}) => ({ veg_type: 'veg', jain_friendly: true, allergens: [] as string[], ...over });
 const eater = (diet: Diet, allergens: string[] = []) => ({ diet, allergens });
@@ -38,26 +38,6 @@ describe('allergens', () => {
     ]);
   });
 
-  test.each([
-    [['Peanuts'], ['peanut']],
-    [['nuts'], ['peanut', 'tree_nut']],
-    [['Tree Nuts'], ['tree_nut']],
-    [['tree-nut', 'tree_nut'], ['tree_nut']],
-    [['cashews'], ['tree_nut']],
-    [['milk', 'lactose'], ['dairy']],
-    [['eggs'], ['egg']],
-    [['wheat'], ['gluten']],
-    [['prawns', 'seafood'], ['shellfish']],
-    [['  ', ''], []],
-    [['Sesame'], ['sesame']],
-    [['ghee'], ['dairy']], [['Butter', 'curd', 'milk products'], ['dairy']], [['maida'], ['gluten']], [['tofu'], ['soy']],
-    [['hazelnuts'], ['tree_nut']], [['cashew nuts'], ['tree_nut']], [['peanut butter'], ['peanut']],
-    [['Shell fish', 'lobster', 'crustaceans'], ['shellfish']],
-    [['citrus'], ['citrus']],
-  ])('%j is understood as %j', (input, expected) => {
-    expect(normalizeAllergens(input)).toEqual(expected);
-  });
-
   test('flags allergens the dataset has no information about', () => {
     expect(untrackedAllergens(['peanut', 'sesame', 'fish'])).toEqual(['sesame', 'fish']);
   });
@@ -72,16 +52,8 @@ describe('profile', () => {
   });
 
   test('allergens and budget are optional', () => {
-    expect(parseProfile({ diet: 'jain', city: 'pune' })).toMatchObject({ city: 'Pune', allergens: [], budget: null });
+    expect(parseProfile({ diet: 'jain', city: 'Pune' })).toMatchObject({ city: 'Pune', allergens: [], budget: null });
   });
-
-  test.each([['Bangalore', 'Bengaluru'], ['bombay', 'Mumbai'], ['New Delhi', 'Delhi'], ['Madras', 'Chennai']])(
-    '%s is %s', (input, city) => expect(parseProfile({ diet: 'veg', city: input }).city).toBe(city),
-  );
-
-  test.each([['non-veg', 'nonveg'], ['Vegetarian', 'veg'], ['JAIN', 'jain']])(
-    'diet %s is %s', (input, diet) => expect(parseProfile({ diet: input, city: 'Pune' }).diet).toBe(diet),
-  );
 
   test('keeps a shared position inside the city', () => {
     expect(parseProfile({ diet: 'veg', city: 'Pune', lat: 18.55, lng: 73.9 })).toMatchObject({ lat: 18.55, lng: 73.9 });

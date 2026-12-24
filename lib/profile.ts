@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { AppError } from './errors';
-import { DIETS, normalizeAllergens, type Eater } from './rules';
+import { DIETS, type Eater } from './rules';
 
 export interface Profile extends Eater {
   city: City;
@@ -22,29 +22,14 @@ export const CITIES = {
 } as const;
 export type City = keyof typeof CITIES;
 
-const CITY_ALIASES: Record<string, City> = { bangalore: 'Bengaluru', bombay: 'Mumbai', 'new delhi': 'Delhi', madras: 'Chennai' };
-const DIET_ALIASES: Record<string, string> = { vegetarian: 'veg', nonvegetarian: 'nonveg', eggitarian: 'eggetarian' };
-
-function toCity(value: unknown): unknown {
-  if (typeof value !== 'string') return value;
-  const key = value.trim().toLowerCase();
-  return CITY_ALIASES[key] ?? Object.keys(CITIES).find(c => c.toLowerCase() === key) ?? value;
-}
-
-function toDiet(value: unknown): unknown {
-  if (typeof value !== 'string') return value;
-  const key = value.toLowerCase().replace(/[^a-z]/g, '');
-  return DIET_ALIASES[key] ?? key;
-}
-
 /** Half a degree is about 55 km: generous for one city, too small to reach another. */
 const MAX_OFFSET = 0.5;
 
 const profileSchema = z
   .object({
-    diet: z.preprocess(toDiet, z.enum(DIETS)),
+    diet: z.enum(DIETS),
     allergens: z.array(z.string().max(40)).max(30).default([]),
-    city: z.preprocess(toCity, z.enum(Object.keys(CITIES) as [City, ...City[]])),
+    city: z.enum(Object.keys(CITIES) as [City, ...City[]]),
     address: z.string().trim().max(200).optional(),
     budget: z.coerce.number().positive().max(100_000).transform(Math.round).nullish(),
     lat: z.number().nullish(),
@@ -66,11 +51,12 @@ export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<
   throw new AppError('INVALID_INPUT', message);
 }
 
+/** Checks a profile that already uses our names. For anything a person wrote, use readProfile in understand.ts. */
 export function parseProfile(input: unknown): Profile {
   const p = parse(profileSchema, input);
   return {
     diet: p.diet,
-    allergens: normalizeAllergens(p.allergens),
+    allergens: p.allergens,
     city: p.city,
     address: p.address || `${p.city} city centre`,
     lat: p.lat ?? CITIES[p.city].lat,

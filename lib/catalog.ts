@@ -1,10 +1,11 @@
 import type { User } from './auth';
 import type { Db } from './db';
 import { AppError } from './errors';
-import { blockReasons, normalizeAllergens, untrackedAllergens, type Diet, type Eater } from './rules';
+import { blockReasons, untrackedAllergens, type Diet, type Eater } from './rules';
 import type { Dish, Menu, SearchFilters, SearchResult } from './schemas';
 import { searchInput } from './schemas';
 import { parse } from './profile';
+import { understandAllergens } from './understand';
 
 /**
  * What we select for a restaurant. `description` is deliberately missing: it is free text written by restaurants,
@@ -17,14 +18,17 @@ const DISH_COLUMNS = `d.id, d.name, d.price, d.veg_type, d.jain_friendly, d.spic
 
 /** One ILIKE pattern per word, so spacing doesn't matter. Plurals lose their s, and % and _ are made literal. */
 const patterns = (text = '') =>
-  text.split(/\s+/).filter(Boolean).map(w => `%${(w.length > 3 ? w.replace(/s$/i, '') : w).replace(/[\\%_]/g, '\\$&')}%`);
+  text.split(' ').filter(Boolean).map(w => {
+    const word = w.length > 3 && w.toLowerCase().endsWith('s') ? w.slice(0, -1) : w;
+    return `%${word.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`;
+  });
 
 /** The profile plus any stricter wishes in this search. Wishes can only narrow what the profile allows. */
-function strictest(user: Eater, f: SearchFilters): Eater {
+async function strictest(db: Db, user: Eater, f: SearchFilters): Promise<Eater> {
   let diet: Diet = user.diet;
   if (f.jain_only) diet = 'jain';
   else if (f.veg_only && diet !== 'jain') diet = 'veg';
-  return { diet, allergens: [...new Set([...user.allergens, ...normalizeAllergens(f.exclude_allergens ?? [])])] };
+  return { diet, allergens: [...new Set([...user.allergens, ...(await understandAllergens(db, f.exclude_allergens ?? []))])] };
 }
 
 const compare: Record<string, (a: Dish, b: Dish) => number> = {
@@ -50,7 +54,7 @@ export async function searchRestaurants(db: Db, user: User, filters: SearchFilte
       Math.floor(f.max_price ?? 1e9), f.min_spice ?? 0, f.max_spice ?? 5, Math.floor(f.max_eta_minutes ?? 1e9),
     ],
   );
-  const eater = strictest(user, f);
+  const eater = await strictest(db, user, f);
   const found = new Map<string, SearchResult['restaurants'][number]>();
   const blocked = { count: 0, reasons: new Set<string>() };
   for (const row of rows) {
