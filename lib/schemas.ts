@@ -103,6 +103,8 @@ export const addInput = z
       .describe('"add" puts this many more in the cart; "set" makes this the exact quantity, and 0 removes the dish'),
     replace_cart: z.boolean().default(false)
       .describe('Empty the cart first. Needed to switch restaurant; only when the user wants that'),
+    exclude_allergens: z.array(z.string().max(40)).max(20).optional()
+      .describe('Allergies the user mentioned that may not be on their profile. The dish is refused if it contains one'),
   })
   .refine(i => i.mode === 'set' || i.quantity > 0, { path: ['quantity'], message: 'Add at least 1, or use mode "set" with 0 to remove' });
 export const emptyInput = z.object({});

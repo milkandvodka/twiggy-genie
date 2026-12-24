@@ -124,6 +124,13 @@ describe('ordering over MCP', () => {
     expect(await call('cancel_order', { order_id: order.order_id })).toMatchObject({ status: 'CANCELLED' });
   });
 
+  test('an allergy that is only in the request can be enforced too', async () => {
+    const call = await session();
+    const { error } = await call('add_to_cart', { dish_id: 'D0003', exclude_allergens: ['nuts'] });
+    expect(error).toMatchObject({ code: 'ALLERGEN_CONFLICT', message: expect.stringMatching(/tree nut/) });
+    expect((await call('add_to_cart', { dish_id: 'D0001', exclude_allergens: ['nuts'] })).items).toHaveLength(1);
+  });
+
   test.each([
     ['allergen', { diet: 'veg', allergens: ['tree_nut'], city: 'Bengaluru' }, 'D0003', 'ALLERGEN_CONFLICT'],
     ['diet', { diet: 'veg', allergens: [], city: 'Bengaluru' }, 'D0002', 'DIET_CONFLICT'],
