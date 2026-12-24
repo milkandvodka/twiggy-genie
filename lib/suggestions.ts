@@ -2,7 +2,8 @@
 import * as z from 'zod';
 import { ask } from './ask';
 import type { User } from './auth';
-import { searchRestaurants } from './catalog';
+import { viewCart } from './cart';
+import { getMenu, searchRestaurants } from './catalog';
 import type { Db } from './db';
 import { loadHistory } from './genie/history';
 import { usualDishes } from './orders';
@@ -76,7 +77,10 @@ export async function nextReplies(db: Db, user: User): Promise<string[]> {
   const conversation = (await loadHistory(db, user.id, 6)).map(m => (m.role === 'user' ? { user: textOf(m.parts) } : { genie: answerOf(m) }));
   if (!conversation.length) return [];
   try {
-    const { answer } = await ask({ shape: repliesShape, instructions: REPLIES, about: JSON.stringify({ conversation, diet: DIET_LABEL[user.diet] }) });
+    const { restaurant } = await viewCart(db, user);
+    // An order comes from one restaurant, so once there is one, only its dishes can join.
+    const menu = restaurant ? [...new Set((await getMenu(db, user, restaurant.id, { only_allowed: true })).dishes.map(d => d.name.split(' (')[0]))] : await menuNames(db, user);
+    const { answer } = await ask({ shape: repliesShape, instructions: REPLIES, about: JSON.stringify({ conversation, diet: DIET_LABEL[user.diet], menu }) });
     return answer.replies;
   } catch (error) {
     console.error(error);
@@ -87,6 +91,7 @@ export async function nextReplies(db: Db, user: User): Promise<string[]> {
 const REPLIES = `Genie is an ordering assistant in an Indian food delivery app. You suggest what the user could tap as their next message.
 Give 3 replies that move this order along from Genie's last message, each different and two to six words, in the user's own voice, language and script.
 If Genie asked something, answer it in different ways. If it named dishes, let them pick one. If it showed an order, suggest changes to it, such as a different number, less spicy, or something to go with it. If an order was placed, suggest tracking it or something else to eat.
+If you name a dish, it must be on the menu given; nothing else can be ordered.
 Never suggest saying yes to an order: the app has a button for that. Never suggest changing the diet, the allergies or the address.`;
 
 export const hourInIndia = () => Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }));

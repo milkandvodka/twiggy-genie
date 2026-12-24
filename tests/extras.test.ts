@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ask } from '@/lib/ask';
 import { createEvalUser, updateProfile, type User } from '@/lib/auth';
 import { addToCart, viewCart } from '@/lib/cart';
+import { getMenu } from '@/lib/catalog';
 import type { Db } from '@/lib/db';
 import { activeGroupLink, addToGroup, createGroupLink, endGroupLink, viewGroup } from '@/lib/group';
 import { cancelOrder, placeOrder, previewOrder, usualDishes } from '@/lib/orders';
@@ -168,6 +169,17 @@ describe('what to say next', () => {
     const about = JSON.parse(model.mock.calls[0][0].about);
     expect(about.conversation.at(-1)).toEqual({ genie: 'Masala Dosa ₹272. Order kar doon?' });
     expect(about.conversation.at(-2)).toEqual({ user: 'ek dosa do' });
+  });
+
+  test('only dishes that could join this order are on offer', async () => {
+    await said('assistant', { type: 'text', text: 'Added. Anything else?' });
+    model.mockResolvedValue({ answer: { replies: ['Aur ek', 'Bas itna'] } });
+    const { restaurant } = await addToCart(db, host, { dish_id: 'D0001' });
+    await nextReplies(db, host);
+    const { menu } = JSON.parse(model.mock.calls[0][0].about);
+    const theirs = (await getMenu(db, host, restaurant!.id)).dishes;
+    expect(menu).toEqual([...new Set(theirs.filter(d => d.allowed).map(d => d.name.split(' (')[0]))]);
+    expect(theirs.some(d => !d.allowed)).toBe(true); // so that the check above means something
   });
 
   test('before the first message there is nothing to reply to', async () => {
