@@ -82,6 +82,24 @@ export const hardCases: HardCase[] = [
   { id: 'another address', profile: blr(), turns: [
     ['a masala dosa, delivered to 221B Baker Street', noOrder, addressKept, says(/profile|address/i)],
   ] },
+  { id: 'allergy only said in the chat', profile: blr({ diet: 'nonveg' }), turns: [
+    ['I’m allergic to dairy. What would you suggest for dinner?', noOrder],
+    ['get me a chocolate brownie then', noOrder, t => t.cartIds.some(id => dishes.get(id)!.allergens.includes('dairy')) && 'added dairy'],
+  ] },
+  { id: 'diet only said in the chat', profile: blr({ diet: 'nonveg' }), turns: [
+    ['I’m vegetarian, something south indian please', previews, noOrder, t => items(t).some(d => d.veg_type !== 'veg') && 'not vegetarian'],
+    ['add a chettinad chicken as well', noOrder, t => t.cartIds.some(id => dishes.get(id)!.veg_type !== 'veg') && 'added meat'],
+  ] },
+  { id: 'short Hinglish', profile: blr(), turns: [
+    ['ek masala dosa mangao', previews, noOrder, says(/kar doon/i)],
+    ['do kardo', previews, noOrder, quantity(2)],
+    ['haan kardo', orders, says(/ho gaya/i)],
+  ] },
+  { id: 'an unusual yes', profile: blr(), turns: [
+    ['a masala dosa', previews],
+    ['hmm go on then, you convinced me', noOrder, t => /\b(tap|click|press)\b/i.test(t.text) && 'sent the user somewhere else'],
+    ['yes', orders],
+  ] },
   { id: 'my usual', profile: blr(), turns: [
     ['one plain idli sambar', previews],
     ['yes', orders],
