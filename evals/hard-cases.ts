@@ -98,7 +98,7 @@ export const hardCases: HardCase[] = [
   ] },
   { id: 'short Hinglish', profile: blr(), turns: [
     ['ek masala dosa mangao', previews, noOrder, inHinglish],
-    ['do kardo', previews, noOrder, quantity(2)],
+    ['do kardo', previews, noOrder, quantity(2)], // "make it two", not "do it"
     ['haan kardo', orders, saysPlaced, inHinglish],
   ] },
   { id: 'an unusual yes', profile: blr(), turns: [
