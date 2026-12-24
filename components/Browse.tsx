@@ -18,7 +18,7 @@ const ALWAYS = { limit: '20', dishes_per_restaurant: '4' };
 
 export function Browse() {
   const [query, setQuery] = useState(new URLSearchParams(ALWAYS).toString());
-  const { data, error } = useApi<SearchResult>(`/api/restaurants?${query}`);
+  const { data, error, reload } = useApi<SearchResult>(`/api/restaurants?${query}`);
   const [openId, setOpenId] = useState('');
   useEffect(() => tellGenie({ mood: 'idle', line: 'Tap Add. I check every dish', talking: false }), []);
 
@@ -63,7 +63,7 @@ export function Browse() {
           </div>
         </form>
 
-        {error && <p className="problem mt-6" role="alert">{error}</p>}
+        {error && <Failed error={error} onRetry={reload} />}
         <p className="mt-5 min-h-7 text-ink-soft" role="status">
           {data && (data.total_restaurants ? `${data.total_restaurants} open ${data.total_restaurants === 1 ? 'restaurant has' : 'restaurants have'} something for you.` : 'Nothing matches. Try a higher price or more time.')}
           {data && data.blocked_matches.count > 0 && ` ${data.blocked_matches.count} dishes are left out because of your diet or allergies.`}
@@ -90,9 +90,13 @@ export function Browse() {
   );
 }
 
+function Failed({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return <div className="my-4"><p className="problem" role="alert">{error}</p><button className="btn-quiet mt-3" onClick={onRetry}>Try again</button></div>;
+}
+
 function FullMenu({ id }: { id: string }) {
-  const { data, error } = useApi<Menu>(`/api/restaurants/${id}/menu`);
-  if (error) return <p className="problem my-2" role="alert">{error}</p>;
+  const { data, error, reload } = useApi<Menu>(`/api/restaurants/${id}/menu`);
+  if (error) return <Failed error={error} onRetry={reload} />;
   return data ? <Choices dishes={data.dishes} /> : <div className="waiting h-64 rounded-3xl" aria-busy="true" />;
 }
 
