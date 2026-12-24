@@ -61,7 +61,7 @@ export function Composer({ draft, onDraft, onSend, busy, canListen, listening, o
             </button>
           ) : <p className="text-ink-soft max-sm:hidden">{hearing ? 'Nothing is sent until you tap Send' : ''}</p>}
         </div>
-        {(listening.problem || voice.problem) && <p className="problem mb-2" role="alert">{listening.problem || voice.problem}</p>}
+        {listening.problem && <p className="problem mb-2" role="alert">{listening.problem}</p>}
       </div>
     </form>
   );

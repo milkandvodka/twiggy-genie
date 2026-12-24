@@ -19,7 +19,7 @@ export function inTwo(text: string, language: string): string[] {
 export function useSpeaking() {
   const [on, setOn] = useState(false);
   const [state, setState] = useState<'quiet' | 'preparing' | 'speaking'>('quiet');
-  const [problem, setProblem] = useState('');
+  const [note, setNote] = useState('');
   const audio = useRef<{ context: AudioContext; out: GainNode; level: () => number } | null>(null);
   const playing = useRef<AudioBufferSourceNode | null>(null);
   const turn = useRef(0);
@@ -51,7 +51,7 @@ export function useSpeaking() {
   }, [hush]);
 
   const toggle = useCallback(() => {
-    setProblem('');
+    setNote('');
     setOn(was => {
       localStorage.setItem(KEY, was ? 'off' : 'on');
       return !was;
@@ -62,7 +62,7 @@ export function useSpeaking() {
 
   const say = useCallback(async (text: string, language: string) => {
     hush();
-    setProblem('');
+    setNote('');
     const mine = turn.current;
     const current = () => mine === turn.current;
     unlock();
@@ -97,8 +97,9 @@ export function useSpeaking() {
       const voice = voices.find(v => v.lang === language) ?? voices.find(v => v.lang.startsWith(language.slice(0, 2)));
       if (!voice || !left) {
         setState('quiet');
-        return setProblem('I can’t read this one aloud right now. It’s written above.');
+        return setNote('Genie’s voice isn’t available right now. The reply is written above.');
       }
+      setNote('Genie’s voice isn’t available right now, so your browser is reading this.');
       const words = Object.assign(new SpeechSynthesisUtterance(left), { lang: language, voice });
       words.onend = words.onerror = () => current() && setState('quiet');
       loudness.current = () => 0.35 + 0.35 * Math.sin(performance.now() / 70);
@@ -107,5 +108,5 @@ export function useSpeaking() {
     }
   }, [hush, unlock]);
 
-  return { on, toggle, state, problem, say, hush, unlock, level: useCallback(() => loudness.current(), []) };
+  return { on, toggle, state, note, say, hush, unlock, level: useCallback(() => loudness.current(), []) };
 }

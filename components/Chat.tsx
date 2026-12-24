@@ -7,7 +7,7 @@ import type { Preview } from '@/lib/schemas';
 import { answerOf, awaitsYes, describeTool, textOf } from '@/lib/trace';
 import { Composer } from './Composer';
 import { loudness, tellGenie } from './genie-state';
-import { Check, Cross, Spinner } from './icons';
+import { Check, Cross, Muted, Spinner } from './icons';
 import { DishImage, rupees } from './marks';
 import { Tracking } from './Tracking';
 import { useListening } from './useListening';
@@ -75,7 +75,7 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
   }, [finishedTools]);
   useEffect(() => {
     if (talking) scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
-  }, [talking, messages, status, replies]);
+  }, [talking, messages, status, replies, voice.note]);
 
   // A new reply is read aloud if the switch is on. The ones from before the page opened are not.
   const wasBusy = useRef(false);
@@ -137,6 +137,7 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
               <button className="btn-quiet" onClick={() => tap('No, not this')}>No, not this</button>
             </div>
           )}
+          {voice.note && !busy && <p className="pop mt-4 flex w-fit items-center gap-2 rounded-2xl bg-marigold-soft px-4 py-2" role="status"><Muted className="size-5 shrink-0" />{voice.note}</p>}
           {talking && !busy && <Replies replies={replies} onTap={tap} />}
         </div>
       </div>
