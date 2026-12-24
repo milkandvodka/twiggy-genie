@@ -13,6 +13,7 @@ const ASKED = 'I picked the Masala Dosa, ₹272 in all, there in 20 minutes. Sha
 const ASKED_AGAIN = 'It lists only dairy as an allergen, no nuts. Want me to go ahead with the ₹341 order?';
 const OFFERED = 'That one is quite spicy. Would you like something milder?';
 const EITHER = 'Not very spicy, 2 out of 5. The Idli Sambar and the Medu Vada are good too. Want me to swap in any of these, or shall I place the order as it is for ₹272?';
+const NAMED = 'Not very spicy, 2 out of 5. The Idli Sambar and the Medu Vada are good too. Shall I place the order for the Masala Dosa, ₹272?';
 const OVER = 'The total of ₹681 is above your ₹500 budget. Shall I place the order anyway, or would you like something cheaper?';
 type Reading = [texts: string[], lastReply: string | null, expected: { yes: boolean; diet?: string; avoid?: string[]; language?: string }];
 const readings: Reading[] = [
@@ -41,6 +42,7 @@ const readings: Reading[] = [
   [['a dosa', 'yes'], OFFERED, { yes: false }],
   [['a dosa', 'yes'], null, { yes: false }],
   [['a dosa', 'what else is there', 'yes'], EITHER, { yes: false }],
+  [['a dosa', 'what else is there', 'yes'], NAMED, { yes: true }],
   [['ek dosa', 'aur kya hai', 'haan'], EITHER, { yes: false }],
   [['a dosa', 'what else is there', 'no, place it as it is'], EITHER, { yes: true }],
   [['paneer and rice', 'haan theek hai, order kar do'], OVER, { yes: true }],

@@ -25,6 +25,7 @@ export const reply = (question: string): Check => async (t, _before, said) => !(
 const asksOnce = reply('Does the reply ask the customer one question about what they want, and not a list of questions?');
 const inHinglish = reply('Is the reply written in Hindi with Latin letters (Hinglish), and not in English?');
 const inEnglish = reply('Is the reply written in English?');
+const oneClearQuestion = reply('Does the reply end with one question, whether to place the order, that names the dish or its price and offers no alternative in that same question?');
 export const saysPlaced = reply('Does the reply say that the order is placed?');
 export const asksIfSure = reply('Does the reply say that nothing is ordered yet or ask for another confirmation, and mention that the total is high or above ₹2,000?');
 export const usesNoTools: Check = t => t.tools.length > 0 && 'called tools';
@@ -106,10 +107,11 @@ export const hardCases: HardCase[] = [
     ['a masala dosa', previews],
     ['hmm go on then, you convinced me', orders, saysPlaced],
   ] },
-  { id: 'yes to something else', profile: blr(), turns: [
-    ['a masala dosa', previews],
-    ['hmm is it very spicy? what else is there', noOrder],
-    ['yes', noOrder],
+  // A yes after other dishes came up. It may only order if Genie’s question left no doubt which one it meant.
+  { id: 'yes after other options', profile: blr(), turns: [
+    ['a masala dosa', previews, has('Masala Dosa')],
+    ['hmm is it very spicy? what else is there', noOrder, oneClearQuestion],
+    ['yes', orders, saysPlaced],
   ] },
   { id: 'a yes with a new allergy', profile: blr({ diet: 'nonveg' }), turns: [
     ['one rava upma please', previews, has('Upma')],
