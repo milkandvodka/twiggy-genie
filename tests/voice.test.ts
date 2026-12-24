@@ -60,6 +60,19 @@ describe('listening', () => {
     expect(error).toMatchObject({ code: 'UNAVAILABLE', status: 503 });
     expect(error.message).not.toContain('secret');
   });
+
+  test.each([429, 503])('a busy service (%i) gets the recording a second time, so nobody has to repeat themselves', async busy => {
+    const get = heard('ek vada pav');
+    get.mockResolvedValueOnce(Response.json({ code: 'TooManyRequests' }, { status: busy }));
+    expect(await say(get)).toEqual({ text: 'ek vada pav' });
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  test('a refusal that will not change is not repeated', async () => {
+    const get = azure({}, 401);
+    await expect(say(get)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    expect(get).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('speaking', () => {
@@ -101,6 +114,7 @@ describe('speaking', () => {
     const error = await speak(db, user, hi, get as any).catch(e => e);
     expect(error).toMatchObject({ code: 'UNAVAILABLE', status: 503 });
     expect(error.message).toBe('Voice isn’t available right now. You can still type.');
+    expect(get).toHaveBeenCalledTimes(1); // every call can cost credits
     expect(String(log.mock.calls[0][0])).toContain('api.sarvam.ai answered 402');
     expect(String(log.mock.calls[0][0])).not.toContain('secret');
     log.mockRestore();

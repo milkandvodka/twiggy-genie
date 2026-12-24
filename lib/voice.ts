@@ -31,9 +31,14 @@ async function count(db: Db, user: User, kind: keyof typeof DAILY): Promise<void
 const unavailable = () => new AppError('UNAVAILABLE', 'Voice isn’t available right now. You can still type.');
 
 /** Calls a speech service. Whatever goes wrong there is logged here and stays private. */
-async function ask(get: typeof fetch, url: string, init: RequestInit): Promise<any> {
+async function ask(get: typeof fetch, url: string, init: RequestInit, whenBusy: 'give up' | 'try again' = 'give up'): Promise<any> {
+  const send = () => get(url, { ...init, method: 'POST', signal: AbortSignal.timeout(TIMEOUT_MS) });
   try {
-    const response = await get(url, { ...init, method: 'POST', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    let response = await send();
+    if (whenBusy === 'try again' && (response.status === 429 || response.status >= 500)) {
+      await new Promise(r => setTimeout(r, 500));
+      response = await send();
+    }
     if (!response.ok) throw new Error(`${new URL(url).host} answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
     return await response.json();
   } catch (error) {
@@ -69,7 +74,7 @@ export async function listen(db: Db, user: User, input: z.input<typeof recording
   body.set('definition', JSON.stringify({ locales: [language], phraseList: { phrases } }));
   const heard = await ask(get, `https://${process.env.AZURE_SPEECH_REGION}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15`, {
     headers: { 'Ocp-Apim-Subscription-Key': process.env.AZURE_SPEECH_KEY! }, body,
-  });
+  }, 'try again'); // Azure is sometimes busy for a moment, and the user shouldn't have to say it again
   return { text: heard.combinedPhrases?.[0]?.text?.trim() ?? '' };
 }
 
