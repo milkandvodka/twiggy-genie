@@ -139,7 +139,7 @@ Genie, all 46 dishes and the delivery city are modelled in code (`components/wor
 
 3D loads after the page, draws only while it is visible, and slows to a still picture for people who ask for less motion. Without WebGL a picture takes its place, and nothing else changes.
 
-The suggested replies are a separate request after an answer (`/api/suggestions/replies`), so they never delay one. The model writes them from the end of the conversation and the dishes this user could add, and if it fails there are simply none.
+The suggested replies are a separate request after an answer (`/api/suggestions/replies`), so they never delay one. The model writes them from the end of the conversation and the dishes this user could add, and if it fails there are simply none. The example requests above the message box work like the start screen's ideas: the model writes them once per hour, city and diet, a real search drops those that lead to nothing this user can order, and the browser shuffles the rest.
 
 ## Data model
 
