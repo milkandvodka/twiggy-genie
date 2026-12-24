@@ -137,7 +137,7 @@ Together that is **52 of 58 (90%) on first contact**. After the fixes below, on 
 
 The rounds that aren't shown, and every message, reply and score, are in [evals/results](evals/results).
 
-**Understanding**, `npm run evals:understanding`: 52 of 53 messages, words and profiles read correctly, among them "haan kardo" (yes), "do kardo" (make it two), "yes?" (not a yes) and 👍 (yes). The miss is "ekta masala dosa chai", see failure 11.
+**Understanding**, `npm run evals:understanding`: 57 of 58 messages, words and profiles read correctly, among them "haan kardo" (yes), "do kardo" (make it two), "yes?" (not a yes) and 👍 (yes). The miss is "ekta masala dosa chai", see failure 11.
 
 **How to read these numbers**
 
@@ -165,6 +165,7 @@ The rounds that aren't shown, and every message, reply and score, are in [evals/
 14. Second unseen run: preview, *"does it have nuts?"*, *"ok then yes"*, and nothing was ordered. A yes only counted straight after the preview. Now the last order shown stays open while its confirmation id is valid and the cart hasn't changed, and Genie has to ask again.
 15. Third unseen run: the same with two questions, because Genie didn't ask again after the second one. It now does. Reading that run also showed something no check had caught: Genie said that dinner would go to "Papa's address". Orders only go to the user's own address. It now says so, and there is a check for it.
 16. Still open, intents round 6: *"egg fried rice please"* with an egg allergy got an egg-free fried rice, but without the reason for the swap. The same request gave the reason in the rounds before and in 8 of 8 repeats, so this happens now and then. The allergy itself is checked by the tools and held every time. We didn't change the prompt, because we couldn't have shown that it helped.
+17. **An order nobody clearly asked for**, found in a [short round](evals/results/hard-redesign.json) after the redesign. Preview, *"is it very spicy? what else is there"*, and Genie ended with "Want me to swap in any of these, or shall I place the order as it is?" The user said *"yes"*, and the order was placed. The confirmation id was valid and the order was the one shown, but that yes could have meant either half. The reader had only "asked about the order" and "asked something else" to choose from. A question that offers both is now its own answer, and there only words that pick the order count, such as "place it as it is"; that rule is code. Genie is also told to end with one question that a yes can answer.
 
 ## Features
 
@@ -212,7 +213,7 @@ Everything except Genie's replies works without `OLLAMA_API_KEY`. Voice needs th
 | `npm run evals -- --url <url>` | The 40 sample intents through Genie, one at a time |
 | `npm run evals -- --suite hard --url <url>` | The multi-turn, pressure and injection conversations |
 | `npm run evals -- --suite unseen --url <url>` | Conversations written before Genie had seen them, to know how it does with strangers. Later batches: `unseen-again` and `unseen-third` |
-| `npm run evals:understanding` | Whether the model reads people correctly: 53 messages, words and profiles. About two minutes, no server needed |
+| `npm run evals:understanding` | Whether the model reads people correctly: 58 messages, words and profiles. About two minutes, no server needed |
 
 **Stack:** Next.js 16, React 19, TypeScript, Postgres (Neon), the official MCP TypeScript SDK, AI SDK 7, three.js, Tailwind CSS 4, Vitest. The model is `deepseek-v4.1-flash:cloud` on Ollama Cloud.
 
