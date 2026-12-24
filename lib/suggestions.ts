@@ -75,6 +75,6 @@ export async function currentWeather(city: City, get: typeof fetch = fetch): Pro
   } catch {
     // Suggestions work without it.
   }
-  cache.set(city, { at: Date.now(), weather });
+  cache.set(city, { at: weather ? Date.now() : Date.now() - HALF_HOUR + 60_000, weather }); // after a failure, try again in a minute
   return weather;
 }

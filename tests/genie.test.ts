@@ -1,6 +1,6 @@
 import { readUIMessageStream, simulateReadableStream, type UIMessage } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
-import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createEvalUser, updateProfile, type User } from '@/lib/auth';
 import { addToCart, viewCart } from '@/lib/cart';
 import type { Db } from '@/lib/db';
@@ -17,6 +17,13 @@ beforeAll(async () => {
 beforeEach(async () => {
   user = (await createEvalUser(db, { diet: 'veg', city: 'Bengaluru', allergens: [], budget: 5000 })).user;
 });
+
+/** The weather service, which is the only thing Genie fetches. */
+const weather = (temperature_2m: number, precipitation: number) =>
+  vi.stubGlobal('fetch', async () => Response.json({ current: { temperature_2m, precipitation } }));
+const noWeather = () => vi.stubGlobal('fetch', async () => { throw new Error('offline'); });
+beforeEach(noWeather);
+afterEach(() => vi.unstubAllGlobals());
 
 type Step = { say?: string; call?: [string, object][] };
 
@@ -108,6 +115,13 @@ describe('ordering', () => {
   test('a bare yes is answered in the language of the conversation', async () => {
     await say('ek dosa mangao', addDosa());
     expect((await say('Yes, place it')).text).toMatch(/order ho gaya/i);
+  });
+
+  test('the budget warning is in the language of the conversation too', async () => {
+    user = await updateProfile(db, user, { budget: 300 });
+    expect((await say('ek dosa mangao', addDosa())).text).toMatch(/⚠️ ₹343 aapke ₹300 ke budget se zyada hai/);
+    expect((await say('एक डोसा चाहिए', addDosa())).text).toMatch(/⚠️ .*आपके ₹300 के बजट से ज़्यादा है/);
+    expect((await say('get me one more dosa please', addDosa())).text).toMatch(/⚠️ The total of/);
   });
 
   test('"yes but make it two" changes the cart and asks again', async () => {
@@ -283,6 +297,17 @@ describe('what the model is told', () => {
     expect(prompt(model)).toMatch(/soy/);
     expect(prompt(model)).toMatch(/Mysore Masala Dosa.*D0001/);
     expect(prompt(model)).not.toContain('Secret Street');
+  });
+
+  test('the real weather, or that it isn’t known', async () => {
+    const unknown = scripted({ say: 'ok' });
+    await say('something for this weather', unknown);
+    expect(prompt(unknown)).toMatch(/weather: unknown/i);
+    weather(27.6, 1.2);
+    user = (await createEvalUser(db, { diet: 'veg', city: 'Chennai' })).user;
+    const rainy = scripted({ say: 'ok' });
+    await say('something for this weather', rainy);
+    expect(prompt(rainy)).toMatch(/weather: 28°C and raining/i);
   });
 
   test('the conversation so far', async () => {

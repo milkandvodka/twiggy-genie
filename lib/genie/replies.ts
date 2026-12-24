@@ -13,11 +13,15 @@ export function previewText(p: Preview, language: Language): string {
     hinglish: `Total ${total}, ${from} se aapke saved address par, lagbhag ${p.eta_minutes} minute mein.`,
     hindi: `कुल ${total}, ${from} से आपके सेव किए पते पर, लगभग ${p.eta_minutes} मिनट में।`,
   };
+  // The tools write their warnings in English. The budget one is common enough to say in the user's language.
+  const [over, budget] = [rupees(p.total), rupees(p.budget ?? 0)];
+  const overBudget = { hinglish: `${over} aapke ${budget} ke budget se zyada hai.`, hindi: `${over} आपके ${budget} के बजट से ज़्यादा है।` };
+  const warnings = p.over_budget && language !== 'english' ? [overBudget[language], ...p.warnings.slice(1)] : p.warnings;
   const question = { english: 'Shall I place this order?', hinglish: 'Order kar doon?', hindi: 'ऑर्डर कर दूँ?' };
   return [
     p.items.map(i => `- ${i.quantity} × ${i.name}, ${rupees(i.line_total)}`).join('\n'),
     summary[language],
-    ...p.warnings.map(w => `⚠️ ${w}`),
+    ...warnings.map(w => `⚠️ ${w}`),
     question[language],
   ].join('\n\n');
 }
