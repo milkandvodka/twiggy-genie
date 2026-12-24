@@ -51,7 +51,7 @@ function scripted(...steps: Step[]) {
 }
 
 /** What the reader reports for a message. Tests decide it, so they show what the code does with any reading. */
-const NOTHING = { app_asked: 'nothing', last_message_in_english: '…', reply_to_question: 'something_else', diet: 'not_said', must_not_contain: [], other_allergies: [], language: 'en-IN' };
+const NOTHING = { app_asked: 'nothing', last_message_in_english: '…', reply_to_question: 'something_else', diet: 'not_said', must_not_contain: [], other_allergies: [], writes_in: 'English', language: 'en-IN' };
 const YES = { app_asked: 'whether_to_place_the_order', reply_to_question: 'clear_yes' };
 const reads = (reading: object) => new MockLanguageModelV4({
   doGenerate: async () => ({
@@ -238,14 +238,6 @@ describe('limits that were only said in the chat', () => {
     expect(r.outputs[0].structuredContent).toMatchObject({ total_restaurants: 0, blocked_matches: { reasons: expect.arrayContaining(['contains dairy']) } });
   });
 
-  test('they reach the tools however slow the reader is', async () => {
-    const slow = reads({ must_not_contain: ['tree_nut'] });
-    const answer = slow.doGenerate;
-    slow.doGenerate = async o => (await new Promise(r => setTimeout(r, 150)), answer(o));
-    const r = await say('upma, no nuts', scripted({ call: [['add_to_cart', { dish_id: 'D0003' }]] }, { say: 'It has nuts.' }), slow);
-    expect(r.outputs[0].isError).toBe(true);
-  });
-
   test('a dish already in the cart can’t be ordered once the allergy is known, even with a yes', async () => {
     await say('upma', addUpma());
     await say('yes, and I’m allergic to nuts by the way', scripted({ say: 'It has nuts, so I didn’t order it.' }), { ...YES, must_not_contain: ['tree_nut'] });
@@ -364,6 +356,13 @@ describe('what the model is told', () => {
     const model = scripted({ say: 'Hi' });
     await say('hello', model);
     expect(prompt(model)).not.toContain('secret');
+  });
+
+  test('the language to answer in, and the limits from the chat', async () => {
+    const model = scripted({ say: 'ok' });
+    await say('kuch teekha, bina soya ke', model, { writes_in: 'Hindi in Latin letters', language: 'hi-IN', must_not_contain: ['soy'] });
+    expect(prompt(model)).toMatch(/writes in Hindi in Latin letters/);
+    expect(prompt(model)).toMatch(/allergies soy/);
   });
 
   test('how to talk when it will be read aloud', async () => {

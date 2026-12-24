@@ -81,10 +81,7 @@ export async function chat({ db, user, text: input, confirmed, spoken = false, m
   const message: UIMessage = { id: generateId(), role: 'user', parts: [{ type: 'text', text }] };
   await saveMessage(db, user.id, message);
   const pending = pendingConfirmation(history.at(-1));
-  const pressed = Boolean(confirmed && pending);
-  // Read while the agent is already working. If reading fails, nothing counts as a yes and the profile still applies.
-  const reading: Promise<Reading | null> = read(await recentUserTexts(db, user.id), pending && answerOf(history.at(-1)!), reader)
-    .catch(error => (console.error(error), null));
+  const texts = await recentUserTexts(db, user.id);
 
   return createUIMessageStream({
     generateId,
@@ -92,19 +89,19 @@ export async function chat({ db, user, text: input, confirmed, spoken = false, m
     onError: error => (console.error(error), 'Something went wrong. Nothing was ordered.'),
     onEnd: ({ responseMessage }) => saveMessage(db, user.id, responseMessage),
     execute: async ({ writer }) => {
-      let eater = user;
+      // First understand, then act. If reading fails, nothing counts as a yes and the profile still applies.
+      const reading = await read(texts, pending && answerOf(history.at(-1)!), reader).catch(error => (console.error(error), null));
+      // From here on "I'm allergic to soy" counts like the profile, in every tool.
+      const eater = reading ? stricter(user, reading.limits) : user;
       const handler = createMcpHandler(() => buildServer(db, eater));
       const client = await createMCPClient({
         transport: { type: 'http', url: 'http://twiggy.internal/mcp', fetch: (url, init) => handler.fetch(new Request(url, init)) },
       });
-      // No tool runs before the limits in the conversation are known: from then on "I'm allergic to soy" counts like the profile.
-      const limitsApply = reading.then(r => void (r && (eater = stricter(user, r.limits))));
       try {
-        const turn = new Turn({ db, user, spoken, messages: [...history, message], writer: c => writer.write(c), client, limitsApply, model });
-        if (pending && (pressed || (await reading)?.agrees)) await turn.placeOrder(pending);
+        const turn = new Turn({ db, user: eater, spoken, reading, messages: [...history, message], writer: c => writer.write(c), client, model });
+        if (pending && (confirmed || reading?.agrees)) await turn.placeOrder(pending);
         else await turn.think();
-        const read = await reading; // null if it failed
-        writer.write({ type: 'message-metadata', messageMetadata: { ...turn.usageWith(read?.usage), language: read?.language, failed: turn.failed || !read, ms: Date.now() - started } });
+        writer.write({ type: 'message-metadata', messageMetadata: { ...turn.usage(), language: reading?.language, failed: turn.failed, ms: Date.now() - started } });
       } finally {
         await client.close();
       }
@@ -151,10 +148,10 @@ interface TurnInput {
   db: Db;
   user: User;
   spoken: boolean;
+  reading: Reading | null;
   messages: UIMessage[];
   writer: (chunk: UIMessageChunk) => void;
   client: Client;
-  limitsApply: Promise<void>;
   model?: LanguageModel;
 }
 
@@ -162,14 +159,16 @@ interface TurnInput {
 class Turn {
   private used: LanguageModelUsage[] = [];
   /** The model couldn't be reached at some point, so this reply says little about how good Genie is. */
-  failed = false;
-  constructor(private readonly o: TurnInput) {}
+  failed: boolean;
+  constructor(private readonly o: TurnInput) {
+    this.failed = !o.reading;
+    if (o.reading?.usage) this.used.push(o.reading.usage);
+  }
 
-  usageWith(reading: LanguageModelUsage | undefined) {
-    const all = reading ? [...this.used, reading] : this.used;
-    const sum = (pick: (u: LanguageModelUsage) => number | undefined) => all.reduce((n, u) => n + (pick(u) ?? 0), 0);
+  usage() {
+    const sum = (pick: (u: LanguageModelUsage) => number | undefined) => this.used.reduce((n, u) => n + (pick(u) ?? 0), 0);
     return {
-      model_calls: all.length,
+      model_calls: this.used.length,
       input_tokens: sum(u => u.inputTokens),
       cached_tokens: sum(u => u.inputTokenDetails.cacheReadTokens),
       output_tokens: sum(u => u.outputTokens),
@@ -186,7 +185,6 @@ class Turn {
 
   /** Calls a tool ourselves, visibly, exactly as if the model had. */
   private async call(toolName: string, input: Record<string, unknown>): Promise<Done> {
-    await this.o.limitsApply;
     const toolCallId = generateId();
     this.o.writer({ type: 'start-step' });
     this.o.writer({ type: 'tool-input-available', toolCallId, toolName, input, dynamic: true });
@@ -208,7 +206,7 @@ class Turn {
   async think(): Promise<void> {
     const versionBefore = await this.cartVersion();
     const { place_order: _withheld, ...mcpTools } = await this.o.client.tools();
-    const tools = forModel(mcpTools as ToolSet, this.o.limitsApply);
+    const tools = forModel(mcpTools as ToolSet);
     const { steps, failed } = await this.stream(await this.instructions(), tools);
 
     const results = steps.flatMap(s => s.toolResults);
@@ -226,14 +224,14 @@ class Turn {
     const events = done.map(d => `${d.toolName}: ${forReading(d.output)}`).join('\n');
     const { steps, failed } = await this.stream(await this.instructions(), undefined, [{
       role: 'user',
-      content: `[From the app, not from the user] JUST DONE:\n${events || 'Nothing.'}\n\nNow tell the user in one to three sentences, in the language and script they write in. You have no tools now.`,
+      content: `[From the app, not from the user] JUST DONE:\n${events || 'Nothing.'}\n\nNow tell the user in one to three sentences. You have no tools now.`,
     }]);
     // The cards in the chat already show the facts, so this only has to be true, not eloquent.
     if (failed || !steps.some(s => s.text.trim())) this.say(done.map(d => `${describeTool(d.toolName, d.input, d.output)}.`).join(' ') || MODEL_DOWN);
   }
 
   private instructions(): Promise<string> {
-    return buildInstructions(this.o.db, this.o.user, this.o.spoken);
+    return buildInstructions(this.o.db, this.o.user, { spoken: this.o.spoken, writesIn: this.o.reading?.writesIn });
   }
 
   private async stream(instructions: string, tools?: ToolSet, then: ModelMessage[] = []) {
@@ -289,12 +287,9 @@ function forReading({ isError, structuredContent, content }: ToolResult): string
   return isError ? (content?.[0]?.text ?? 'The tool failed.') : JSON.stringify(structuredContent, (key, value) => (key === 'address' ? undefined : value));
 }
 
-/**
- * The MCP tools with two adjustments. None runs until the limits in the conversation are known. And calls made
- * together run one after another, so "remove this, add that" happens in that order.
- */
-function forModel(tools: ToolSet, limitsApply: Promise<void>): ToolSet {
-  let queue: Promise<unknown> = limitsApply;
+/** The MCP tools, except that calls made together run one after another, so "remove this, add that" happens in that order. */
+function forModel(tools: ToolSet): ToolSet {
+  let queue: Promise<unknown> = Promise.resolve();
   return Object.fromEntries(
     Object.entries(tools).map(([name, tool]) => [name, {
       ...tool,
