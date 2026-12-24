@@ -46,7 +46,7 @@ export function Browse() {
             <input className="field rounded-full" id="dish" name="dish" type="search" placeholder="Search a dish, like paneer biryani" />
             <button className="btn-main shrink-0 px-5"><Search /><span className="max-sm:sr-only">Search</span></button>
           </div>
-          <fieldset className="relative -mx-4 overflow-x-auto px-4 sm:-mx-8 sm:px-8">
+          <fieldset className="relative -mx-4 min-w-0 overflow-x-auto px-4 sm:-mx-8 sm:px-8">
             <legend className="sr-only">Cuisine</legend>
             <div className="flex w-max gap-2 pb-1">
               {CUISINES.map(([value, label, dish]) => (
