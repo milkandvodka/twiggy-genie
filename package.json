@@ -15,6 +15,7 @@
     "db:migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
     "evals": "tsx --env-file-if-exists=.env.local evals/run.ts",
+    "evals:understanding": "tsx --env-file-if-exists=.env.local evals/understanding.ts",
     "mcp-check": "tsx evals/mcp-check.ts"
   },
   "dependencies": {
