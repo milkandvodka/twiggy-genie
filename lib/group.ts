@@ -53,7 +53,7 @@ export async function viewGroup(db: Db, code: string) {
     items: cart.items.map(i => ({ dish_id: i.dish_id, name: i.name, quantity: i.quantity, line_total: i.line_total, added_by: i.added_by })),
     total: cart.total,
     // Only dishes that fit the host's diet and allergies, without saying that others were left out.
-    menu: menu.map(d => ({ id: d.id, name: d.name, price: d.price, veg_type: d.veg_type, spice_level: d.spice_level, allergens: d.allergens })),
+    menu: menu.map(d => ({ id: d.id, name: d.name, price: d.price, veg_type: d.veg_type, spice_level: d.spice_level, allergens: d.allergens, eta_minutes: d.eta_minutes, rating: d.rating })),
   };
 }
 export type Group = Awaited<ReturnType<typeof viewGroup>>;

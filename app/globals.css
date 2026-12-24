@@ -71,6 +71,10 @@
 @keyframes unroll { from { clip-path: inset(0 0 100% 0); transform: translateY(-10px); } to { clip-path: inset(0 0 -10px 0); } }
 .unroll { animation: unroll 0.75s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes sheet { from { transform: translateY(100%); } }
+/* A sheet from below on a phone, a card in the middle otherwise. */
+.options[open] { animation: pop 0.45s var(--ease-spring); }
+@media (max-width: 39.99rem) { .options[open] { animation: sheet 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); } }
+.options::backdrop { background: rgb(43 10 28 / 0.55); }
 @keyframes bump { 35% { transform: scale(1.18); } }
 .bump { animation: bump 0.4s var(--ease-spring); }
 @keyframes shimmer { to { background-position: -200% 0; } }

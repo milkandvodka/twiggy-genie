@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, useApi } from '@/lib/client';
 import type { Group } from '@/lib/group';
-import { DishCard, Dishes } from './DishCard';
+import { Dishes } from './DishCard';
 import { DishImage, rupees } from './marks';
 
 /** What a friend sees after opening a group link. */
@@ -14,7 +14,7 @@ export function GroupTable({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => setName(localStorage.getItem('twiggy-name') ?? ''), []);
 
-  const add = (dish: Group['menu'][number]) => {
+  const add = (id: string) => {
     if (!name.trim()) {
       document.getElementById('friend-name')?.focus();
       return setProblem('Tell us your name first, so your friend knows who added what.');
@@ -22,8 +22,8 @@ export function GroupTable({ code }: { code: string }) {
     setBusy(true);
     setProblem('');
     localStorage.setItem('twiggy-name', name);
-    void api<Group>(`/api/group/${code}`, 'POST', { dish_id: dish.id, name })
-      .then(g => (setData(g), setAdded(`Added ${dish.name}.`)), e => setProblem(e.message))
+    void api<Group>(`/api/group/${code}`, 'POST', { dish_id: id, name })
+      .then(g => (setData(g), setAdded(`Added ${g.menu.find(d => d.id === id)?.name ?? 'your dish'}.`)), e => setProblem(e.message))
       .finally(() => setBusy(false));
   };
 
@@ -39,7 +39,7 @@ export function GroupTable({ code }: { code: string }) {
               <input className="field" id="friend-name" value={name} maxLength={24} autoComplete="given-name" onChange={e => setName(e.target.value)} /></div>
             {problem && <p className="problem mt-3" role="alert">{problem}</p>}
             <p className="mt-3 min-h-6 font-semibold text-leaf" role="status">{added}</p>
-            <Dishes>{data.menu.map(d => <DishCard key={d.id} dish={d} busy={busy} onAdd={() => add(d)} />)}</Dishes>
+            <Dishes dishes={data.menu} busy={busy} onAdd={add} />
           </>
         ) : <p className="mt-2 text-ink-soft" role="status">No restaurant yet. The menu will appear here once {data.host} adds a first dish.</p>}
       </div>
