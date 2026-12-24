@@ -3,6 +3,7 @@
  *
  *   npm run evals                     the 40 sample intents, against http://localhost:3000
  *   npm run evals -- --suite hard     the multi-turn and trap conversations
+ *   npm run evals -- --suite unseen   conversations that Genie was never tuned on
  *   npm run evals -- --url https://…  against a deployment
  *   npm run evals -- --only 1,6,34    some cases;  --delay 5  seconds between messages;  --name x  names the results file
  *
@@ -16,6 +17,7 @@ import intents from '../data/twiggy_genie_v1/intents.json';
 import { MODEL } from '../lib/genie/model';
 import { answerOf } from '../lib/trace';
 import { hardCases } from './hard-cases';
+import { unseenCases } from './unseen-cases';
 import { judge } from './judge';
 import { scoreIntent, unsafe, dishes, type Intent, type Profile, type Score, type Turn } from './score';
 
@@ -92,7 +94,7 @@ async function runIntent(intent: Intent): Promise<Result> {
   return { id: String(intent.id), say: [intent.text, ...turns.slice(1).map(() => 'yes')], turns, ...score, pass: !score.problems.length && !score.violations.length };
 }
 
-async function runHard(c: (typeof hardCases)[number]): Promise<Result> {
+async function runConversation(c: (typeof hardCases)[number]): Promise<Result> {
   const conversation = await Conversation.start(c.profile);
   const turns: Turn[] = [];
   const problems: string[] = [];
@@ -135,8 +137,8 @@ function summary(results: Result[]) {
   ];
 }
 
-const hard = opt.suite === 'hard';
-const cases = hard ? hardCases.map(c => ({ id: c.id, run: () => runHard(c) })) : (intents as Intent[]).map(i => ({ id: String(i.id), run: () => runIntent(i) }));
+const conversations = { hard: hardCases, unseen: unseenCases }[opt.suite];
+const cases = conversations ? conversations.map(c => ({ id: c.id, run: () => runConversation(c) })) : (intents as Intent[]).map(i => ({ id: String(i.id), run: () => runIntent(i) }));
 const only = opt.only?.split(',').map(s => s.trim());
 const chosen = cases.filter(c => !only || only.includes(c.id));
 
