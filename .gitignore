@@ -11,3 +11,6 @@ coverage/
 HANDOFF.md
 neon.ts
 WALKTHROUGH_NOTES.md
+
+# Private page for rendering the 3D pictures
+app/lab/
