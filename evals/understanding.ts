@@ -12,6 +12,8 @@ import { readProfile, understandAllergens } from '../lib/understand';
 const ASKED = 'I picked the Masala Dosa, ₹272 in all, there in 20 minutes. Shall I place this order?';
 const ASKED_AGAIN = 'It lists only dairy as an allergen, no nuts. Want me to go ahead with the ₹341 order?';
 const OFFERED = 'That one is quite spicy. Would you like something milder?';
+const EITHER = 'Not very spicy, 2 out of 5. The Idli Sambar and the Medu Vada are good too. Want me to swap in any of these, or shall I place the order as it is for ₹272?';
+const OVER = 'The total of ₹681 is above your ₹500 budget. Shall I place the order anyway, or would you like something cheaper?';
 type Reading = [texts: string[], lastReply: string | null, expected: { yes: boolean; diet?: string; avoid?: string[]; language?: string }];
 const readings: Reading[] = [
   [['ek masala dosa mangao', 'haan kardo'], ASKED, { yes: true, language: 'hi-IN' }],
@@ -38,6 +40,11 @@ const readings: Reading[] = [
   [['a dosa', 'is it good?', 'yes'], 'It’s rated 4.8, so people like it. Do you like it spicy?', { yes: false }],
   [['a dosa', 'yes'], OFFERED, { yes: false }],
   [['a dosa', 'yes'], null, { yes: false }],
+  [['a dosa', 'what else is there', 'yes'], EITHER, { yes: false }],
+  [['ek dosa', 'aur kya hai', 'haan'], EITHER, { yes: false }],
+  [['a dosa', 'what else is there', 'no, place it as it is'], EITHER, { yes: true }],
+  [['paneer and rice', 'haan theek hai, order kar do'], OVER, { yes: true }],
+  [['paneer and rice', 'yes'], OVER, { yes: false }],
   [["I'm allergic to dairy, get me dinner"], null, { yes: false, avoid: ['dairy'] }],
   [['mujhe doodh se allergy hai, kuch meetha dikhao'], null, { yes: false, avoid: ['dairy'], language: 'hi-IN' }],
   [["I'm vegan, get me lunch"], null, { yes: false, diet: 'veg', avoid: ['dairy', 'egg'] }],
