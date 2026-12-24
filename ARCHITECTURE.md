@@ -72,6 +72,8 @@ Code does what must never depend on a model's mood. It compares facts: this dish
 
 **Reading a yes carefully.** The reader first translates the message literally, then judges it, and is told that doubt means no. That order matters: in testing, "do kardo" ("make it two") was first read as "do it". `npm run evals:understanding` holds this and 34 other cases.
 
+**What this costs in time.** The reader answers the questions about a yes only when there is an order to agree to, and the agent asks for the cart change and its preview in one step.
+
 ## Why the confirmation id lives in code
 
 A prompt can ask a model to wait for a yes. It can't make it wait, and other people's assistants never see our prompt at all. So the rule is a database row:
@@ -86,6 +88,17 @@ Above ₹2,000, or above the user's budget, the preview lists `required_acknowle
 Genie goes one step further: the agent isn't given `place_order`. When the reader finds a clear yes, and the previous reply ended with a preview, our code places the order. "Yes, but make it two" is a change, so it goes to the agent.
 
 **The limit of this.** With an outside assistant, we can prove that a preview was made and that nothing changed since. We can't prove that a person read it. That depends on the assistant, and `place_order` is marked as destructive so that clients ask first.
+
+## Connecting an assistant
+
+`/mcp` takes a bearer token, and there are three ways to get one: `POST /api/eval/token` for tests, a key from the profile page, or an OAuth login. All three end in the same row in `tokens`, so there is one thing to check and one thing to revoke.
+
+With OAuth, an assistant needs only the address. Its first call is refused with a pointer to `/.well-known/oauth-protected-resource/mcp`, which leads to the login. It registers itself, the user logs in and presses Allow, and it swaps a code for a token (`lib/oauth.ts`):
+
+- Codes are stored as hashes, last 5 minutes and work once. PKCE is required, so a stolen code is useless.
+- The user is only ever sent to an address that the assistant registered: `https`, an app on their own computer, or a known app link. Anything wrong with the request is shown on our page instead of being passed on.
+- Anyone can register an assistant under any name, so the approval page also shows where the user will be sent.
+- There are no refresh tokens. After 90 days, or when the user removes the connection, the assistant asks again.
 
 ## How Genie decides to ask or act
 
@@ -102,6 +115,7 @@ The preview is the question. If the message names anything to go on, such as a d
 | Overspending | Acknowledgements above the budget and above ₹2,000 |
 | Order without a yes | Confirmation ids, and Genie's agent has no `place_order` |
 | Closed restaurant | Refused on add, preview and place |
+| Scripts that create accounts or guess passwords | Counted per network address and hour in `rate_limits`. Five wrong passwords also lock an account for five minutes |
 | One user reaching another | Every tool is built for one user. Ids are always looked up together with the user id |
 | An allergy the data doesn't cover, such as mustard | Accepted, and every cart carries a warning that it can't be checked |
 
@@ -124,6 +138,8 @@ erDiagram
   users ||--o{ chat_messages : writes
   users ||--o{ voice_usage : speaks
   users ||--o| group_links : shares
+  oauth_clients ||--o{ oauth_codes : "asks for"
+  users ||--o{ oauth_codes : approves
   restaurants ||--o{ dishes : serves
   carts ||--o{ cart_items : holds
   dishes ||--o{ cart_items : ""
@@ -144,13 +160,13 @@ erDiagram
 | Decision | Why | What it costs |
 | --- | --- | --- |
 | One app instead of three services | One deployment, one set of rules | The parts can't be scaled separately |
-| Own tokens instead of OAuth for MCP | The brief needs `POST /api/eval/token` to create a user and a token in one call | Clients that only support OAuth, such as claude.ai connectors, need the `mcp-remote` bridge |
+| Our own small OAuth server instead of a login service | It ends in the token table we already had, and needs no other account to run | About 170 lines that have to be right. `tests/oauth.test.ts` attacks them, and `npm run oauth-check` goes the whole way with the official client |
 | Genie talks to the MCP server in process | It uses the very same tools and errors as any other client, without a network hop | It doesn't exercise the network path. `npm run mcp-check` does |
 | Edits through `add_to_cart` with `mode: "set"` | The brief fixes the tool list, so there is no `remove_from_cart` | A slightly fuller tool description |
 | A model call to read every message | It understands any wording and language. A word list missed "haan kardo" and could never be finished | One more model call before every reply. The median reply went from 6.6 to 9.1 seconds between eval rounds 5 and 7, which also includes the model wording the preview. A misreading is possible, so its effects are bounded as described above |
 | The model words every reply | Natural in any language, no canned sentences | It could describe the order badly. The bill card beside it comes from the server |
 | Model with thinking off | Replies in about a third of the time in a side-by-side test | Less planning on long requests. The evals decide whether that hurts |
-| Opening hours shown, not enforced | The dataset has both hours and an `is_open` flag. The flag gives the same result at any time of day | A restaurant marked open can be ordered from outside its hours |
+| Opening hours shown, not enforced | The dataset's README defines closed as `is_open: false`. The flag also gives the same result at any time of day | A restaurant marked open can be ordered from outside its hours |
 | A cart outside the user's city fails at preview | `add_to_cart` stays usable, and the warning explains why | The user learns one step later |
 | Tracking checks the database every 2 seconds per open page | Simple, and works on serverless functions | With thousands of watchers, `LISTEN/NOTIFY` would be the next step |
 

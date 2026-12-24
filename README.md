@@ -30,6 +30,8 @@ Things to say: "a masala dosa", then "make it two", then "swap it for something 
 
 ### From an MCP client
 
+There are two ways in. **With a login:** give your assistant the endpoint address and nothing else. It sends you to Twiggy to log in and approve it (OAuth 2.1 with PKCE). In Claude: Settings → Connectors → Add custom connector. In Claude Code: `claude mcp add --transport http twiggy https://twiggy-genie-dun-kappa.vercel.app/mcp`, then `/mcp` to log in. **With a token**, which is what automated tests use:
+
 Get a test token. This creates a new user with the profile you send:
 
 ```bash
@@ -140,9 +142,9 @@ Rounds 2 and 4 (both 27 of 27) and every message, reply and score are in [evals/
 
 | | Status |
 | --- | --- |
-| M1 Accounts, profile, per-user carts and orders | Done |
+| M1 Accounts, profile, per-user carts and orders | Done. Sign-ups and logins are limited per network address |
 | M2 Commerce API, filters, delivery time, order lifecycle, closed restaurants | Done |
-| M3 MCP server with typed schemas and confirmation ids | Done. Checked with MCP Inspector and the official SDK client |
+| M3 MCP server with typed schemas and confirmation ids | Done, with a bearer token or an OAuth login. Checked with Claude Code, MCP Inspector and the official SDK client |
 | M4 Genie: multi-turn edits, one clarifying question, preview before ordering | Done |
 | M5 Guardrails in code | Done, also for allergies and diets that are only mentioned in the chat |
 | M6 Evals | Done |
@@ -154,7 +156,7 @@ Rounds 2 and 4 (both 27 of 27) and every message, reply and score are in [evals/
 | Bonus: group orders from a shared link | Done |
 | Bonus: suggestions by time of day and weather | Done, on the start screen and when you ask Genie. Weather from Open-Meteo |
 
-**Not done:** OAuth for MCP, so claude.ai's own connector screen can't be used yet. There is no payment step.
+**Not done:** there is no payment step.
 
 ## Run it yourself
 
@@ -176,8 +178,10 @@ Everything except Genie's replies works without `OLLAMA_API_KEY`. Voice needs th
 | `npm test` | All tests, on an in-process Postgres. No setup and no keys |
 | `npm run typecheck`, `npm run build` | Types and production build |
 | `npm run mcp-check -- <url>` | 15 ordering tasks over MCP on a running server, traps included. No model, takes about half a minute |
+| `npm run oauth-check -- <url>` | Connects as an unknown assistant: finds the login, registers, gets approval, orders. No model |
 | `npm run evals -- --url <url>` | The 40 sample intents through Genie, one at a time |
 | `npm run evals -- --suite hard --url <url>` | The multi-turn, pressure and injection conversations |
+| `npm run evals -- --suite unseen --url <url>` | Conversations written after the last tuning, to see how Genie does with strangers |
 | `npm run evals:understanding` | Whether the model reads people correctly: 35 messages, words and profiles. About a minute, no server needed |
 
 **Stack:** Next.js 16, React 19, TypeScript, Postgres (Neon), the official MCP TypeScript SDK, AI SDK 7, Tailwind CSS 4, Vitest. The model is `deepseek-v4.1-flash:cloud` on Ollama Cloud.
