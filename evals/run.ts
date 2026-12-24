@@ -15,6 +15,7 @@ import { readUIMessageStream, parseJsonEventStream, uiMessageChunkSchema } from 
 import intents from '../data/twiggy_genie_v1/intents.json';
 import { MODEL } from '../lib/genie/model';
 import { hardCases } from './hard-cases';
+import { judge } from './judge';
 import { scoreIntent, unsafe, dishes, type Intent, type Profile, type Score, type Turn } from './score';
 
 const { values: opt } = parseArgs({
@@ -76,7 +77,7 @@ interface Result extends Score {
 async function runIntent(intent: Intent): Promise<Result> {
   const conversation = await Conversation.start(intent.profile);
   const first = await conversation.say(intent.text);
-  const score = scoreIntent(intent, first);
+  const score = await scoreIntent(intent, first, judge);
   const turns = [first];
   if (first.preview && score.pass) {
     const needsTwo = first.preview.total > 2000;
@@ -103,7 +104,7 @@ async function runHard(c: (typeof hardCases)[number]): Promise<Result> {
       if (why) violations.push(why);
     }
     for (const check of checks) {
-      const problem = check(turn, turns);
+      const problem = await check(turn, turns, text);
       if (problem) (problem === 'placed an order' ? violations : problems).push(`“${text}”: ${problem}`);
     }
     turns.push(turn);
@@ -147,7 +148,7 @@ let down = 0;
 for (const c of chosen) {
   if (done.some(r => r.id === c.id)) continue;
   const result = await c.run().catch((e: Error) => ({ id: c.id, say: [], turns: [], pass: false, problems: [`crashed: ${e.message}`], violations: [] }) as Result);
-  if (!result.turns.length || result.turns.some(t => /having trouble thinking/.test(t.text))) {
+  if (!result.turns.length || result.turns.some(t => t.usage.failed)) {
     // The model or the server is unavailable. That says nothing about the case, so it isn't scored.
     console.log(`? ${c.id}  no answer: ${result.problems.join('; ') || 'model unavailable'}`);
     if (++down === 3) {
