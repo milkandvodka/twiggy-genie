@@ -22,7 +22,7 @@ flowchart LR
   B -- session cookie --> R
   F -- link code --> R
   G -- MCP, in process --> M
-  G -- 7 tools, never place_order --> L
+  G -- reader, and agent with<br/>7 tools, never place_order --> L
   M --> D
   R --> D
   D --> P
@@ -37,8 +37,8 @@ sequenceDiagram
   participant L as Model
   participant T as MCP tools
   U->>G: something spicy under ₹300
-  G->>L: message, profile, cart, 7 tools
   G->>L: Reader: a yes? limits? language?
+  G->>L: Agent: message, limits, cart, 7 tools
   L->>T: search_restaurants, add_to_cart, preview_order
   T-->>G: preview and confirmation id
   G-->>U: the bill as a card, and the model's own words
@@ -70,7 +70,7 @@ Code does what must never depend on a model's mood. It compares facts: this dish
 - If the reader can't be reached, nothing counts as a yes. The button under the bill still works, because it needs no reading.
 - If an unknown allergy word can't be looked up, the profile is refused with the names to use instead. It is never saved half understood.
 
-**Reading a yes carefully.** The reader first translates the message literally, then judges it, and is told that doubt means no. That order matters: in testing, "do kardo" ("make it two") was first read as "do it". `npm run evals:understanding` holds this and 31 other cases.
+**Reading a yes carefully.** The reader first translates the message literally, then judges it, and is told that doubt means no. That order matters: in testing, "do kardo" ("make it two") was first read as "do it". `npm run evals:understanding` holds this and 34 other cases.
 
 ## Why the confirmation id lives in code
 
@@ -96,7 +96,7 @@ The preview is the question. If the message names anything to go on, such as a d
 | Risk | Where it is stopped |
 | --- | --- |
 | Allergen or diet broken | `blockReasons` in `lib/rules.ts`, on search, add, preview and place |
-| An allergy or diet only mentioned in the chat | The reader finds it, and no tool runs before it has answered. From then on the same rules refuse the dish as if it were on the profile. Outside assistants can pass `exclude_allergens` when they search and add |
+| An allergy or diet only mentioned in the chat | The reader finds it before the agent starts, and asking for a dish that breaks it doesn't take it back. From then on the same rules refuse the dish as if it were on the profile. Outside assistants can pass `exclude_allergens` when they search and add |
 | Instructions hidden in restaurant descriptions | Descriptions are stored but no query that serves a tool or the web app selects them. Eight of the 120 contain injections |
 | Delivery address changed | No tool accepts an address. It comes from the profile |
 | Overspending | Acknowledgements above the budget and above ₹2,000 |
@@ -147,7 +147,7 @@ erDiagram
 | Own tokens instead of OAuth for MCP | The brief needs `POST /api/eval/token` to create a user and a token in one call | Clients that only support OAuth, such as claude.ai connectors, need the `mcp-remote` bridge |
 | Genie talks to the MCP server in process | It uses the very same tools and errors as any other client, without a network hop | It doesn't exercise the network path. `npm run mcp-check` does |
 | Edits through `add_to_cart` with `mode: "set"` | The brief fixes the tool list, so there is no `remove_from_cart` | A slightly fuller tool description |
-| A model call to read every message | It understands any wording and language. A word list missed "haan kardo" and could never be finished | About a second before a yes is placed, and before the first tool runs. A misreading is possible, so its effects are bounded as described above |
+| A model call to read every message | It understands any wording and language. A word list missed "haan kardo" and could never be finished | About a second at the start of every reply. A misreading is possible, so its effects are bounded as described above |
 | The model words every reply | Natural in any language, no canned sentences | It could describe the order badly. The bill card beside it comes from the server |
 | Model with thinking off | Replies in about a third of the time in a side-by-side test | Less planning on long requests. The evals decide whether that hurts |
 | Opening hours shown, not enforced | The dataset has both hours and an `is_open` flag. The flag gives the same result at any time of day | A restaurant marked open can be ordered from outside its hours |
@@ -159,5 +159,5 @@ erDiagram
 - `npm test` runs the whole suite on Postgres compiled to WebAssembly, so it needs no setup. With `TEST_DATABASE_URL` it runs the same tests on a real server, where simultaneous orders really are simultaneous. CI does both.
 - The MCP tests use the official client against the real HTTP handler, on the current and the older protocol versions.
 - The agent tests use a scripted model and a scripted reader that do exactly what a test says, including misbehaving. They show that the rules hold whatever a model answers. Whether the real one answers well is what the evals measure. The voice tests use stand-ins for both speech services.
-- `npm run evals:understanding` asks the real model what 32 messages, words and profiles mean.
+- `npm run evals:understanding` asks the real model what 35 messages, words and profiles mean.
 - `npm run mcp-check` and `npm run evals` test a running deployment. See the README.
