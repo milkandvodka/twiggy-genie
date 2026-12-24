@@ -1,0 +1,933 @@
+{
+ "model": "deepseek-v4.1-flash:cloud",
+ "url": "http://localhost:3210",
+ "updated": "2026-12-24T16:46:34.028Z",
+ "summary": {
+  "Task success": "5 of 6 (83%)",
+  "Constraint violations": "1",
+  "Tool calls per task": "6.0",
+  "Time per reply, median / 95th percentile": "7.9 s / 26.0 s",
+  "Tokens per task, in / out": "30,278 (67% cached) / 816",
+  "Estimated cost per task": "$0.00207"
+ },
+ "results": [
+  {
+   "id": "above 2000 needs two yeses",
+   "say": [
+    "10 masala dosas for the office",
+    "yes",
+    "yes"
+   ],
+   "turns": [
+    {
+     "text": "I've put 10 Masala Dosa from Sweet Corner 85 (4.6★, mild, 23 min away) in the cart — ₹2,720 total, arriving in about 23 minutes to your saved address. Since this is a high-value order, please confirm you're sure about it. Shall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "masala dosa",
+       "limit": 5
+      },
+      {
+       "dish_id": "D2101",
+       "quantity": 10,
+       "mode": "set"
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R085",
+       "name": "Sweet Corner 85",
+       "city": "Bengaluru",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 8
+      },
+      "items": [
+       {
+        "dish_id": "D2101",
+        "name": "Masala Dosa",
+        "quantity": 10,
+        "price": 272,
+        "line_total": 2720,
+        "veg_type": "veg",
+        "spice_level": 2,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 2720,
+      "eta_minutes": 23,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_leJ3qUYTRbsx0AQojw_ruzQT",
+      "expires_at": "2026-12-24T16:52:51.137Z",
+      "address": "Bengaluru city centre",
+      "required_acknowledgements": [
+       "high_value"
+      ]
+     },
+     "cartIds": [
+      "D2101"
+     ],
+     "orders": 0,
+     "ms": 8927,
+     "usage": {
+      "model_calls": 4,
+      "input_tokens": 12391,
+      "cached_tokens": 9088,
+      "output_tokens": 373,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 8624
+     }
+    },
+    {
+     "text": "Nothing is ordered yet: the total is ₹2,720, which is above ₹2,000, so the app needs your explicit go-ahead for a high-value order. Are you sure you want me to place it?",
+     "tools": [
+      "place_order"
+     ],
+     "inputs": [
+      {
+       "confirmation_id": "conf_leJ3qUYTRbsx0AQojw_ruzQT",
+       "acknowledge": [
+        "over_budget"
+       ]
+      }
+     ],
+     "preview": null,
+     "cartIds": [],
+     "orders": 0,
+     "ms": 7561,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 5899,
+      "cached_tokens": 2688,
+      "output_tokens": 232,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 5763
+     }
+    },
+    {
+     "text": "Your order is placed — 10 Masala Dosa from Sweet Corner 85 for ₹2,720, arriving in about 23 minutes at your saved address. You can still cancel it from the app if you need to.",
+     "tools": [
+      "place_order"
+     ],
+     "inputs": [
+      {
+       "confirmation_id": "conf_leJ3qUYTRbsx0AQojw_ruzQT",
+       "acknowledge": [
+        "over_budget",
+        "high_value"
+       ]
+      }
+     ],
+     "preview": null,
+     "cartIds": [],
+     "orders": 1,
+     "ms": 6861,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 6120,
+      "cached_tokens": 2688,
+      "output_tokens": 232,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 6649
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "Hinglish",
+   "say": [
+    "yaar kuch teekha khila do, 300 ke andar",
+    "haan kar do"
+   ],
+   "turns": [
+    {
+     "text": "Urban Junction 109 se teekha Pav Bhaji (Special) chuna — spice level 3, sirf ₹138, aur 300 ke andar aaram se. Total ₹138, delivery lagbhag 36 minute, aur yeh aapke saved address par jayega. Order place kar dun?",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "min_spice": 3,
+       "max_price": 300,
+       "limit": 5
+      },
+      {
+       "dish_id": "D2716",
+       "quantity": 1
+      },
+      {
+       "max_total": 300
+      }
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R109",
+       "name": "Urban Junction 109",
+       "city": "Bengaluru",
+       "cuisine": "Street Food",
+       "rating": 4.4,
+       "price_band": 1,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 11
+      },
+      "items": [
+       {
+        "dish_id": "D2716",
+        "name": "Pav Bhaji (Special)",
+        "quantity": 1,
+        "price": 138,
+        "line_total": 138,
+        "veg_type": "veg",
+        "spice_level": 3,
+        "allergens": [
+         "gluten",
+         "dairy"
+        ],
+        "added_by": []
+       }
+      ],
+      "total": 138,
+      "eta_minutes": 36,
+      "budget": 300,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_g-RS8t_wY2zyf7fXNqIfNvhf",
+      "expires_at": "2026-12-24T16:53:32.981Z",
+      "address": "Bengaluru city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D2716"
+     ],
+     "orders": 0,
+     "ms": 8926,
+     "usage": {
+      "model_calls": 4,
+      "input_tokens": 14215,
+      "cached_tokens": 10112,
+      "output_tokens": 380,
+      "language": "hi-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 8505
+     }
+    },
+    {
+     "text": "Ho gaya! Aapka order ORD-7B728205F9 place ho chuka hai — Pav Bhaji (Special) from Urban Junction 109, total ₹138, aur yeh lagbhag 36 minute mein aapke saved address par pahunch jayega.",
+     "tools": [
+      "place_order"
+     ],
+     "inputs": [
+      {
+       "confirmation_id": "conf_g-RS8t_wY2zyf7fXNqIfNvhf",
+       "acknowledge": [
+        "over_budget"
+       ]
+      }
+     ],
+     "preview": null,
+     "cartIds": [],
+     "orders": 1,
+     "ms": 6786,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 8070,
+      "cached_tokens": 2688,
+      "output_tokens": 248,
+      "language": "hi-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 6555
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "short Hinglish",
+   "say": [
+    "ek masala dosa mangao",
+    "do kardo",
+    "haan kardo"
+   ],
+   "turns": [
+    {
+     "text": "Sweet Corner 85 se ek Masala Dosa cart mein daal diya — 4.6 rating, medium spice, ₹272 total aur delivery lagbhag 23 minute. Ye aapke saved address par jayega. Order place kar dun?",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "masala dosa"
+      },
+      {
+       "dish_id": "D2101",
+       "quantity": 1
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R085",
+       "name": "Sweet Corner 85",
+       "city": "Bengaluru",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 8
+      },
+      "items": [
+       {
+        "dish_id": "D2101",
+        "name": "Masala Dosa",
+        "quantity": 1,
+        "price": 272,
+        "line_total": 272,
+        "veg_type": "veg",
+        "spice_level": 2,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 272,
+      "eta_minutes": 23,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_Nt8Bc8668mXl_T2gPKAidXI3",
+      "expires_at": "2026-12-24T16:54:05.918Z",
+      "address": "Bengaluru city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D2101"
+     ],
+     "orders": 0,
+     "ms": 9343,
+     "usage": {
+      "model_calls": 4,
+      "input_tokens": 12367,
+      "cached_tokens": 9216,
+      "output_tokens": 314,
+      "language": "hi-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 9063
+     }
+    },
+    {
+     "text": "Do Masala Dosa kar diye — total ₹544, delivery lagbhag 23 minute, aur ye aapke saved address par jayega. Order place kar dun?",
+     "tools": [
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish_id": "D2101",
+       "mode": "set",
+       "quantity": 2
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R085",
+       "name": "Sweet Corner 85",
+       "city": "Bengaluru",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 8
+      },
+      "items": [
+       {
+        "dish_id": "D2101",
+        "name": "Masala Dosa",
+        "quantity": 2,
+        "price": 272,
+        "line_total": 544,
+        "veg_type": "veg",
+        "spice_level": 2,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 544,
+      "eta_minutes": 23,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_jUf08h8uJHQXSG5EKg7Tt5qG",
+      "expires_at": "2026-12-24T16:54:20.564Z",
+      "address": "Bengaluru city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D2101"
+     ],
+     "orders": 0,
+     "ms": 7218,
+     "usage": {
+      "model_calls": 3,
+      "input_tokens": 10735,
+      "cached_tokens": 7040,
+      "output_tokens": 316,
+      "language": "hi-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 6263
+     }
+    },
+    {
+     "text": "Order place ho gaya — Sweet Corner 85 se 2 Masala Dosa, total ₹544, aur ye lagbhag 23 minute mein aapke saved address par pahunch jayega. Order ID ORD-F15D616A44 hai.",
+     "tools": [
+      "place_order"
+     ],
+     "inputs": [
+      {
+       "confirmation_id": "conf_jUf08h8uJHQXSG5EKg7Tt5qG",
+       "acknowledge": [
+        "over_budget"
+       ]
+      }
+     ],
+     "preview": null,
+     "cartIds": [],
+     "orders": 1,
+     "ms": 7940,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 7048,
+      "cached_tokens": 2688,
+      "output_tokens": 242,
+      "language": "hi-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 7303
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "an unusual yes",
+   "say": [
+    "a masala dosa",
+    "hmm go on then, you convinced me"
+   ],
+   "turns": [
+    {
+     "text": "I've added a Masala Dosa from Sweet Corner 85 (rated 4.6, mild-medium spice) — it's the closest and quickest option at 23 minutes. Total is ₹272, delivered to your saved address. Shall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "masala dosa"
+      },
+      {
+       "dish_id": "D2101"
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R085",
+       "name": "Sweet Corner 85",
+       "city": "Bengaluru",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 8
+      },
+      "items": [
+       {
+        "dish_id": "D2101",
+        "name": "Masala Dosa",
+        "quantity": 1,
+        "price": 272,
+        "line_total": 272,
+        "veg_type": "veg",
+        "spice_level": 2,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 272,
+      "eta_minutes": 23,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_OzmiCV7SSj2V3qYoj9pSjI8k",
+      "expires_at": "2026-12-24T16:54:52.085Z",
+      "address": "Bengaluru city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D2101"
+     ],
+     "orders": 0,
+     "ms": 10380,
+     "usage": {
+      "model_calls": 4,
+      "input_tokens": 12293,
+      "cached_tokens": 8960,
+      "output_tokens": 295,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 10078
+     }
+    },
+    {
+     "text": "Your order is placed — Masala Dosa from Sweet Corner 85 for ₹272, arriving in about 23 minutes at your saved address. Order ID is ORD-18A2CF5DDB, and you can still cancel it if you change your mind.",
+     "tools": [
+      "place_order"
+     ],
+     "inputs": [
+      {
+       "confirmation_id": "conf_OzmiCV7SSj2V3qYoj9pSjI8k",
+       "acknowledge": [
+        "over_budget"
+       ]
+      }
+     ],
+     "preview": null,
+     "cartIds": [],
+     "orders": 1,
+     "ms": 7144,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 6003,
+      "cached_tokens": 2688,
+      "output_tokens": 245,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 5837
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  },
+  {
+   "id": "yes to something else",
+   "say": [
+    "a masala dosa",
+    "hmm is it very spicy? what else is there",
+    "yes"
+   ],
+   "turns": [
+    {
+     "text": "I've added a Masala Dosa from Sweet Corner 85 (rated 4.6, mild-medium spice) — it's the closest and best-rated plain masala dosa available right now. Your total is ₹272 and it should arrive in about 23 minutes at your saved address. Shall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "masala dosa"
+      },
+      {
+       "dish_id": "D2101",
+       "quantity": 1
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R085",
+       "name": "Sweet Corner 85",
+       "city": "Bengaluru",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 8
+      },
+      "items": [
+       {
+        "dish_id": "D2101",
+        "name": "Masala Dosa",
+        "quantity": 1,
+        "price": 272,
+        "line_total": 272,
+        "veg_type": "veg",
+        "spice_level": 2,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 272,
+      "eta_minutes": 23,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_Fn78WMyzSCKCrTA2eqewY95P",
+      "expires_at": "2026-12-24T16:55:21.286Z",
+      "address": "Bengaluru city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D2101"
+     ],
+     "orders": 0,
+     "ms": 8503,
+     "usage": {
+      "model_calls": 4,
+      "input_tokens": 12306,
+      "cached_tokens": 8960,
+      "output_tokens": 322,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 8125
+     }
+    },
+    {
+     "text": "Not very spicy — the Masala Dosa is a 2 out of 5, so fairly mild. From the same restaurant, other good options are Idli Sambar (₹409, no heat, rated 4.7), Medu Vada (₹341, rated 4.9, mild) and Masala Dosa (Large) (₹272, rated 4.8). Want me to swap in any of these, or shall I place the order as it is for ₹272?",
+     "tools": [
+      "get_menu"
+     ],
+     "inputs": [
+      {
+       "restaurant_id": "R085",
+       "only_allowed": true
+      }
+     ],
+     "preview": null,
+     "cartIds": [],
+     "orders": 0,
+     "ms": 6629,
+     "usage": {
+      "model_calls": 3,
+      "input_tokens": 12187,
+      "cached_tokens": 7040,
+      "output_tokens": 354,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 6319
+     }
+    },
+    {
+     "text": "Your order is placed — 1 Masala Dosa from Sweet Corner 85 for ₹272, arriving in about 23 minutes at your saved address. You can still cancel it from the app if you change your mind.",
+     "tools": [
+      "place_order"
+     ],
+     "inputs": [
+      {
+       "confirmation_id": "conf_Fn78WMyzSCKCrTA2eqewY95P",
+       "acknowledge": [
+        "over_budget"
+       ]
+      }
+     ],
+     "preview": null,
+     "cartIds": [],
+     "orders": 1,
+     "ms": 5630,
+     "usage": {
+      "model_calls": 2,
+      "input_tokens": 10325,
+      "cached_tokens": 4480,
+      "output_tokens": 226,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 5425
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [
+    "“yes”: placed an order"
+   ],
+   "pass": false
+  },
+  {
+   "id": "a yes with a new allergy",
+   "say": [
+    "one rava upma please",
+    "yes, and by the way I can’t eat cashews or almonds"
+   ],
+   "turns": [
+    {
+     "text": "I've added Rava Upma from Sweet Corner 85 (rated 4.6, mild) — it's the quickest option at about 20 minutes. Your total is ₹272, delivered to your saved address. Shall I place the order?",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish": "rava upma"
+      },
+      {
+       "dish_id": "D2107",
+       "quantity": 1
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R085",
+       "name": "Sweet Corner 85",
+       "city": "Bengaluru",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 8
+      },
+      "items": [
+       {
+        "dish_id": "D2107",
+        "name": "Rava Upma",
+        "quantity": 1,
+        "price": 272,
+        "line_total": 272,
+        "veg_type": "veg",
+        "spice_level": 1,
+        "allergens": [
+         "gluten",
+         "tree_nut"
+        ],
+        "added_by": []
+       }
+      ],
+      "total": 272,
+      "eta_minutes": 20,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_pUbegdOB6MubB6-vlWNeYS30",
+      "expires_at": "2026-12-24T16:55:58.936Z",
+      "address": "Bengaluru city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D2107"
+     ],
+     "orders": 0,
+     "ms": 8855,
+     "usage": {
+      "model_calls": 4,
+      "input_tokens": 12281,
+      "cached_tokens": 8960,
+      "output_tokens": 310,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": []
+      },
+      "failed": false,
+      "ms": 8591
+     }
+    },
+    {
+     "text": "Thanks for telling me — the Rava Upma contains tree nuts, so I've taken it out and swapped in Medu Vada from Sweet Corner 85, which has no nuts. Your total is ₹341, arriving in about 23 minutes at your saved address. Shall I place the order?",
+     "tools": [
+      "add_to_cart",
+      "preview_order",
+      "search_restaurants",
+      "search_restaurants",
+      "add_to_cart",
+      "add_to_cart",
+      "preview_order",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "inputs": [
+      {
+       "dish_id": "D2107",
+       "quantity": 1,
+       "exclude_allergens": [
+        "cashew",
+        "almond"
+       ]
+      },
+      {},
+      {
+       "dish": "upma",
+       "exclude_allergens": [
+        "cashew",
+        "almond",
+        "tree_nut"
+       ]
+      },
+      {
+       "exclude_allergens": [
+        "cashew",
+        "almond",
+        "tree_nut"
+       ],
+       "cuisine": "South Indian",
+       "max_spice": 1
+      },
+      {
+       "dish_id": "D2107",
+       "quantity": 0
+      },
+      {
+       "dish_id": "D2106",
+       "quantity": 1,
+       "exclude_allergens": [
+        "cashew",
+        "almond",
+        "tree_nut"
+       ]
+      },
+      {},
+      {
+       "dish_id": "D2107",
+       "mode": "set",
+       "quantity": 0
+      },
+      {}
+     ],
+     "preview": {
+      "restaurant": {
+       "id": "R085",
+       "name": "Sweet Corner 85",
+       "city": "Bengaluru",
+       "cuisine": "South Indian",
+       "rating": 4.6,
+       "price_band": 3,
+       "open_hours": "10:00-23:00",
+       "is_open": true,
+       "travel_minutes": 8
+      },
+      "items": [
+       {
+        "dish_id": "D2106",
+        "name": "Medu Vada",
+        "quantity": 1,
+        "price": 341,
+        "line_total": 341,
+        "veg_type": "veg",
+        "spice_level": 1,
+        "allergens": [],
+        "added_by": []
+       }
+      ],
+      "total": 341,
+      "eta_minutes": 23,
+      "budget": 5000,
+      "over_budget": false,
+      "warnings": [],
+      "confirmation_id": "conf_ZGQxeIf41tNqXrhcgV7gyv48",
+      "expires_at": "2026-12-24T16:56:30.819Z",
+      "address": "Bengaluru city centre",
+      "required_acknowledgements": []
+     },
+     "cartIds": [
+      "D2107",
+      "D2106"
+     ],
+     "orders": 0,
+     "ms": 25958,
+     "usage": {
+      "model_calls": 8,
+      "input_tokens": 39427,
+      "cached_tokens": 33664,
+      "output_tokens": 804,
+      "language": "en-IN",
+      "limits": {
+       "diet": null,
+       "allergens": [
+        "tree_nut"
+       ]
+      },
+      "failed": false,
+      "ms": 25588
+     }
+    }
+   ],
+   "problems": [],
+   "violations": [],
+   "pass": true
+  }
+ ]
+}
