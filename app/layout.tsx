@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   title: { default: 'Twiggy Genie', template: '%s | Twiggy Genie' },
   description: 'Say what you feel like eating. Genie finds it, checks it against your diet and allergies, and orders when you say yes.',
 };
-export const viewport: Viewport = { themeColor: '#0b5d3b' };
+export const viewport: Viewport = { themeColor: '#ffb31a' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -1,38 +1,53 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-leaf: #0b5d3b;
-  --color-leaf-deep: #084a2f;
-  --color-steel: #e9efec;
-  --color-steel-line: #c5d1cb;
-  --color-turmeric: #f7b90f;
-  --color-turmeric-soft: #fdeebd;
-  --color-ink: #14241c;
-  --color-ink-soft: #4b5c53;
-  --color-chilli: #b3261e;
+  --color-marigold: #ffb31a;
+  --color-marigold-soft: #ffe2a3;
+  --color-rani: #d90f5a;
+  --color-rani-deep: #a30843;
+  --color-rani-soft: #ffe3ee;
+  --color-leaf: #0b7a4b;
+  --color-leaf-soft: #d6efdf;
+  --color-pista: #e9f2e2;
+  --color-line: #cfdcc6;
+  --color-ink: #2b0a1c;
+  --color-ink-soft: #654656;
   --font-display: var(--font-baloo), system-ui, sans-serif;
   --font-body: var(--font-mukta), system-ui, sans-serif;
+  --ease-spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
 }
 
 @layer base {
   html { color-scheme: light; }
-  body { @apply bg-steel font-body text-ink antialiased; font-size: 1.0625rem; line-height: 1.5; }
-  h1, h2, h3 { @apply font-display font-bold; line-height: 1.15; text-wrap: balance; }
-  :focus-visible { outline: 3px solid var(--color-turmeric); outline-offset: 2px; }
-  main :focus-visible { outline-color: var(--color-leaf); }
-  button:not(:disabled), summary, select { cursor: pointer; }
+  * { scrollbar-width: thin; scrollbar-color: rgb(43 10 28 / 0.3) transparent; }
+  body { @apply bg-pista font-body text-ink antialiased; font-size: 1.0625rem; line-height: 1.5; }
+  h1, h2, h3 { @apply font-display font-extrabold; line-height: 1.08; text-wrap: balance; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
+  button:not(:disabled), summary, select, label:has(input) { cursor: pointer; }
+  ::selection { background: var(--color-rani); color: #fff; }
 }
 
 @layer components {
-  .btn-main, .btn-quiet { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 font-semibold transition-colors disabled:opacity-50; }
-  .btn-main { @apply bg-turmeric text-ink hover:bg-[#ffca3a]; }
-  .btn-quiet { @apply border border-steel-line bg-white text-ink hover:border-leaf; }
-  .btn-text { @apply inline-flex min-h-11 items-center font-semibold text-leaf underline underline-offset-4 hover:text-ink; }
-  .field { @apply min-h-11 w-full rounded-lg border border-steel-line bg-white px-3 text-ink placeholder:text-ink-soft/80; }
-  .label { @apply mb-1 block font-semibold; }
-  .problem { @apply rounded-lg border-l-4 border-chilli bg-white px-3 py-2 text-chilli; }
+  /* Buttons are clay too: they stand on an edge and sink when pressed. */
+  .btn-main, .btn-quiet {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 font-display text-lg font-bold disabled:opacity-50;
+    --edge: 4px;
+    box-shadow: 0 var(--edge) 0 var(--under);
+    transform: translateY(0);
+    transition: transform 0.12s, box-shadow 0.12s, background-color 0.2s;
+  }
+  .btn-main { @apply bg-rani text-white; --under: var(--color-rani-deep); }
+  .btn-main:hover:not(:disabled) { background: #ec1b69; }
+  .btn-quiet { @apply bg-white text-ink; --under: var(--color-line); }
+  .btn-quiet:hover:not(:disabled) { @apply bg-rani-soft; }
+  .btn-main:active:not(:disabled), .btn-quiet:active:not(:disabled) { --edge: 0px; transform: translateY(4px); }
+  .btn-text { @apply inline-flex min-h-11 items-center gap-1.5 font-semibold text-rani-deep underline decoration-2 underline-offset-4 hover:text-ink; }
+  .field { @apply min-h-12 w-full rounded-2xl border-2 border-line bg-white px-4 text-ink transition-colors placeholder:text-ink-soft/75 hover:border-ink-soft/50 focus:border-rani focus:outline-none; }
+  .label { @apply mb-1.5 block font-display text-lg font-bold; }
+  .problem { @apply rounded-2xl bg-rani-soft px-4 py-3 font-semibold text-rani-deep; }
+  .card { @apply rounded-3xl bg-white; }
 
-  /* The restaurant bill: a paper slip torn off at the bottom. The one loud thing in the app. */
+  /* The restaurant bill: a paper slip torn off at the bottom. */
   .bill {
     @apply bg-white px-5 pt-5 pb-8 text-ink;
     --tooth: 7px;
@@ -40,13 +55,39 @@
       conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--tooth)) var(--tooth) repeat-x,
       linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) + 1px) no-repeat;
   }
-  .bill-rule { @apply border-t border-dashed border-ink-soft/50; }
+  .bill-rule { @apply border-t-2 border-dashed border-line; }
+
+  .switch { @apply relative inline-block h-7 w-12 shrink-0 rounded-full bg-ink-soft/40 transition-colors duration-300; }
+  .switch::after { @apply absolute top-1 left-1 size-5 rounded-full bg-white; content: ''; transition: translate 0.45s var(--ease-spring); }
+  [aria-checked='true'] .switch { @apply bg-leaf; }
+  [aria-checked='true'] .switch::after { translate: 1.25rem; }
 }
 
-@keyframes unroll { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
-.unroll { animation: unroll 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes blink { 50% { opacity: 0.25; } }
-.blink { animation: blink 1.2s infinite; }
+/* Motion. Everything here answers something: a thing arrives, is chosen, or is being worked on. */
+@keyframes pop { from { opacity: 0; transform: translateY(14px) scale(0.86); } }
+.pop { animation: pop 0.7s var(--ease-spring) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+@keyframes say { from { opacity: 0; transform: translateX(var(--from, -18px)) scale(0.94); } }
+.say { animation: say 0.6s var(--ease-spring) backwards; }
+@keyframes unroll { from { clip-path: inset(0 0 100% 0); transform: translateY(-10px); } to { clip-path: inset(0 0 -10px 0); } }
+.unroll { animation: unroll 0.75s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes sheet { from { transform: translateY(100%); } }
+@keyframes bump { 35% { transform: scale(1.18); } }
+.bump { animation: bump 0.4s var(--ease-spring); }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.waiting { background: linear-gradient(100deg, #fff 30%, #f4e9ee 50%, #fff 70%) 0 0 / 200% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes turn { to { rotate: 1turn; } }
+.spin { animation: turn 0.8s linear infinite; }
+@keyframes tick { from { stroke-dashoffset: 24; } }
+.tick { stroke-dasharray: 24; animation: tick 0.45s 0.1s ease-out backwards; }
+@keyframes ripple { from { box-shadow: 0 0 0 0 rgb(217 15 90 / 0.45); } to { box-shadow: 0 0 0 18px rgb(217 15 90 / 0); } }
+.ripple { animation: ripple 1.3s ease-out infinite; }
+@keyframes drift { to { transform: translateX(-50%); } }
+.drift { animation: drift 60s linear infinite; }
+@keyframes bob { 50% { transform: translateY(-5px) rotate(-2deg); } }
+.dish { transition: transform 0.5s var(--ease-spring); }
+:is(button, a, li):hover > .dish, .group:hover .dish { transform: translateY(-6px) rotate(-4deg) scale(1.08); }
+
+@media (max-width: 63.99rem) { .sheet { animation: sheet 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); } }
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
 }

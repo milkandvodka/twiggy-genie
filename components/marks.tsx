@@ -1,3 +1,4 @@
+'use client';
 /** The square mark Indian law requires on food: a green dot for vegetarian, a brown triangle otherwise, and egg between. */
 export function VegMark({ type }: { type: 'veg' | 'egg' | 'nonveg' }) {
   const color = { veg: '#0a7a3c', egg: '#b7791f', nonveg: '#8a2f17' }[type];
@@ -13,3 +14,9 @@ export function VegMark({ type }: { type: 'veg' | 'egg' | 'nonveg' }) {
 export const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 export const plain = (allergen: string) => allergen.replaceAll('_', ' ');
 export const spiceWord = (level: number) => ['Not spicy', 'Mild', 'Medium', 'Spicy', 'Very spicy', 'Extremely spicy'][level] ?? '';
+
+/** Our own picture of a dish. "Masala Dosa (Large)" looks like a Masala Dosa. */
+export function DishImage({ name, className = '' }: { name: string; className?: string }) {
+  const file = name.split(' (')[0].toLowerCase().replaceAll(' ', '-');
+  return <img src={`/dishes/${file}.webp`} alt="" loading="lazy" draggable={false} className={`dish object-contain ${className}`} onError={e => (e.currentTarget.style.visibility = 'hidden')} />;
+}
