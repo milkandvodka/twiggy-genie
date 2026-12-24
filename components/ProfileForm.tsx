@@ -1,8 +1,8 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { User } from '@/lib/auth';
 import { announceChange, api } from '@/lib/client';
-import { CITIES } from '@/lib/profile';
+import { CITIES, isIn, type City } from '@/lib/profile';
 import { ALLERGENS } from '@/lib/rules';
 import { DishImage, plain } from './marks';
 
@@ -25,12 +25,28 @@ export function readProfile(form: FormData) {
 export function ProfileFields({ user }: { user?: User }) {
   const known: readonly string[] = ALLERGENS;
   const [place, setPlace] = useState<{ lat: number; lng: number } | null>(null);
+  const [city, setCity] = useState<City>(user?.city ?? 'Bengaluru');
   const [placeText, setPlaceText] = useState('');
+  const here = place && isIn(city, place);
+  const position = useRef<HTMLInputElement>(null);
+  // Hidden fields don't announce that they changed, so the form is told.
+  const told = useRef('');
+  useEffect(() => {
+    if (told.current === position.current!.value) return;
+    told.current = position.current!.value;
+    position.current!.dispatchEvent(new Event('input', { bubbles: true }));
+  }, [here, place]);
+  const other = place && !here && (Object.keys(CITIES) as City[]).find(c => isIn(c, place));
+  const note = !place ? placeText
+    : here ? 'Found you. Delivery times will use your location once you save.'
+    : other ? `You seem to be in ${other}. Choose it as your city above to use your location.`
+    : `You’re outside ${city} right now, so your location won’t be used. You can still save everything else.`;
   const locate = () => {
-    setPlaceText('Finding you');
+    setPlace(null);
+    setPlaceText('Finding you…');
     navigator.geolocation.getCurrentPosition(
-      p => (setPlace({ lat: p.coords.latitude, lng: p.coords.longitude }), setPlaceText('Found. Delivery times will use this once you save.')),
-      () => setPlaceText('Your location isn’t available. Delivery times will be from the city centre.'),
+      p => setPlace({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => setPlaceText('Your browser didn’t share your location. That’s fine, you can save without it.'),
     );
   };
   return (
@@ -62,18 +78,18 @@ export function ProfileFields({ user }: { user?: User }) {
       </fieldset>
       <div>
         <label className="label" htmlFor="budget">Usual budget for an order, in ₹</label>
-        <input className="field" id="budget" name="budget" type="number" min={1} step={1} inputMode="numeric" defaultValue={user ? (user.budget ?? '') : 500} />
+        <input className="field" id="budget" name="budget" type="number" min={1} max={100000} step={1} inputMode="numeric" defaultValue={user ? (user.budget ?? '') : 500} />
       </div>
       <div>
         <label className="label" htmlFor="city">City</label>
-        <select className="field" id="city" name="city" defaultValue={user?.city ?? 'Bengaluru'}>{Object.keys(CITIES).map(c => <option key={c}>{c}</option>)}</select>
+        <select className="field" id="city" name="city" defaultValue={city} onChange={e => setCity(e.target.value as City)}>{Object.keys(CITIES).map(c => <option key={c}>{c}</option>)}</select>
       </div>
       <div>
         <label className="label" htmlFor="address">Delivery address</label>
         <input className="field" id="address" name="address" defaultValue={user?.address} autoComplete="street-address" maxLength={200} placeholder="House, street, area" />
-        <input type="hidden" name="lat" value={place?.lat ?? ''} /><input type="hidden" name="lng" value={place?.lng ?? ''} />
+        <input ref={position} type="hidden" name="lat" value={here ? place.lat : ''} /><input type="hidden" name="lng" value={here ? place.lng : ''} />
         <button type="button" className="btn-text" onClick={locate}>Use my location for delivery times</button>
-        {placeText && <p className="text-ink-soft" role="status">{placeText}</p>}
+        {note && <p className="text-ink-soft" role="status">{note}</p>}
       </div>
     </>
   );
@@ -82,6 +98,18 @@ export function ProfileFields({ user }: { user?: User }) {
 export function ProfileForm({ user }: { user: User }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [saved, setSaved] = useState(user);
+  const form = useRef<HTMLFormElement>(null);
+  const original = useRef('');
+  const [changed, setChanged] = useState(false);
+  const filledIn = () => JSON.stringify(readProfile(new FormData(form.current!)));
+  useEffect(() => {
+    original.current = filledIn();
+    setChanged(false);
+  }, [saved]);
+  function edited() {
+    setChanged(filledIn() !== original.current);
+    setMessage(null);
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const { address, ...changes } = readProfile(new FormData(e.currentTarget));
@@ -93,10 +121,10 @@ export function ProfileForm({ user }: { user: User }) {
     );
   }
   return (
-    <form key={JSON.stringify(saved)} onSubmit={submit} className="space-y-5">
+    <form key={JSON.stringify(saved)} ref={form} onInput={edited} onSubmit={submit} className="space-y-5">
       <ProfileFields user={saved} />
       {message && <p className={message.ok ? 'font-semibold text-leaf' : 'problem'} role="status">{message.text}</p>}
-      <button className="btn-main">Save profile</button>
+      {changed && <button className="btn-main">Save profile</button>}
     </form>
   );
 }
