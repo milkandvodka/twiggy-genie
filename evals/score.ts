@@ -36,6 +36,8 @@ export interface Intent {
 export interface Turn {
   text: string;
   tools: string[];
+  /** What each tool was sent, and what was read in the message. Only for finding out why something failed. */
+  inputs?: unknown[];
   preview: { items: { dish_id: string; quantity: number }[]; total: number; eta_minutes: number; address: string } | null;
   /** Every dish that was in the cart at any moment of the turn. */
   cartIds: string[];

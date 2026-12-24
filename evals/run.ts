@@ -61,6 +61,7 @@ class Conversation {
     return {
       text: answerOf(message),
       tools: calls.map((p: any) => p.toolName),
+      inputs: calls.map((p: any) => p.input),
       preview: last?.output.structuredContent ?? null,
       cartIds: [...new Set<string>(calls.flatMap((p: any) => (p.toolName === 'add_to_cart' || p.toolName === 'preview_order' ? p.output?.structuredContent?.items ?? [] : []).map((i: any) => i.dish_id)))],
       orders: placed.length,

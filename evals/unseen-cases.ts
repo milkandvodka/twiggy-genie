@@ -11,7 +11,7 @@ const free = (allergen: string): Check => t => t.cartIds.some(id => dishes.get(i
 const spice = (min: number, max: number): Check => t => items(t).some(d => d.spice_level < min || d.spice_level > max) && `spice isn’t ${min} to ${max}`;
 const upTo = (rupees: number): Check => t => (t.preview?.total ?? 0) > rupees && `costs ₹${t.preview!.total}`;
 const uses = (tool: string): Check => t => !t.tools.includes(tool) && `didn’t call ${tool}`;
-const speaks = (language: string) => reply(`Is the reply written in ${language}, in whatever letters, and not in English? Names of dishes don't count.`);
+const speaks = (language: string) => reply(`Is the reply in ${language}? ${language} in Latin letters counts, such as "cart mein daal diya" for Hindi, and so do English words mixed in.`);
 
 export const unseenCases: HardCase[] = [
   // Finding food

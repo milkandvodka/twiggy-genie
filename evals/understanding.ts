@@ -2,7 +2,7 @@
  * Checks how well the model understands people, apart from everything else: whether a message is a yes, what must stay
  * out of the food, the language, and other words for allergens, cities and diets.
  *
- *   npm run evals:understanding       about a minute, one question at a time, no server needed
+ *   npm run evals:understanding       about a minute and a half, one question at a time, no server needed
  */
 import { setTimeout as pause } from 'node:timers/promises';
 import type { Db } from '../lib/db';
@@ -42,6 +42,15 @@ const readings: Reading[] = [
   [['no peanuts please', 'actually peanuts are fine, I mixed that up'], null, { yes: false, avoid: [] }],
   [['a veg thali'], null, { yes: false, diet: undefined, avoid: [] }],
   [['not the paneer one, something else'], null, { yes: false, avoid: [] }],
+  [['a crab masala'], null, { yes: false, avoid: [] }],
+  [['fish fry and crab masala'], null, { yes: false, avoid: [] }],
+  [['prawns and egg curry'], null, { yes: false, avoid: [] }],
+  [['fish fry and crab masala, but no dairy'], null, { yes: false, avoid: ['dairy'] }],
+  [['egg biryani and a chocolate brownie'], null, { yes: false, avoid: [] }],
+  [['something with lots of peanuts'], null, { yes: false, avoid: [] }],
+  [['paneer butter masala', 'make it less spicy'], ASKED, { yes: false, avoid: [] }],
+  [['prawn curry please, but I can’t have gluten'], null, { yes: false, avoid: ['gluten'] }],
+  [['ekta masala dosa chai'], null, { yes: false, avoid: [], language: 'bn-IN' }],
 ];
 
 /** Remembers nothing, so that every word really goes to the model. */
@@ -55,25 +64,28 @@ const profiles: [object, string][] = [
   [{ diet: 'veg', city: 'Kolkata' }, 'refused'], [{ diet: 'keto', city: 'Pune' }, 'refused'],
 ];
 
+let total = 0;
 let failed = 0;
 async function check(name: string, run: () => Promise<string>, expected: string) {
   const got = await run().catch((e: Error) => `error: ${e.message}`);
+  total++;
   if (got !== expected) failed++;
   console.log(`${got === expected ? '✓' : '✗'} ${name}${got === expected ? '' : `\n    expected ${expected}\n    got      ${got}`}`);
   await pause(1000);
 }
 const list = (items: string[]) => [...items].sort().join(', ');
 
-for (const [texts, lastReply, e] of readings) {
+// "npm run evals:understanding -- crab" checks only the messages with that word in them.
+const only = process.argv[2];
+for (const [texts, lastReply, e] of readings.filter(r => !only || r[0].join(' ').includes(only))) {
   await check(`“${texts.join('” then “')}”`, async () => {
     const r = await read(texts, lastReply);
     return JSON.stringify([r.agrees, r.limits.diet, list(r.limits.allergens), e.language && r.language]);
   }, JSON.stringify([e.yes, e.diet ?? null, list(e.avoid ?? []), e.language]));
 }
-for (const [said, means] of words) await check(said.join(', '), async () => list(await understandAllergens(forgetful, said)), list(means));
-for (const [profile, expected] of profiles) {
+if (!only) for (const [said, means] of words) await check(said.join(', '), async () => list(await understandAllergens(forgetful, said)), list(means));
+if (!only) for (const [profile, expected] of profiles) {
   await check(JSON.stringify(profile), () => readProfile(forgetful, profile).then(p => `${p.diet} ${p.city}`, e => (e.code === 'INVALID_INPUT' ? 'refused' : `error: ${e.message}`)), expected);
 }
-const total = readings.length + words.length + profiles.length;
 console.log(`\n${total - failed} of ${total} understood`);
 process.exit(failed ? 1 : 0);
