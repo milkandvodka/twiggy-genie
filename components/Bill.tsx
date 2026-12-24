@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { announceChange, api, useApi } from '@/lib/client';
 import type { Cart, Order, Preview } from '@/lib/schemas';
-import { rupees, VegMark } from './marks';
+import { Check, Friends, Minus, Plus } from './icons';
+import { DishImage, rupees, VegMark } from './marks';
 import { Tracking } from './Tracking';
 
 /** The live cart, drawn as a restaurant bill. It works on its own, so ordering never depends on the chat. */
@@ -61,31 +62,32 @@ export function Bill() {
         </header>
 
         {cart.items.length === 0 ? (
-          <p className="bill-rule pt-4 text-ink-soft">Nothing here yet. Tell Genie what you feel like, or browse the menus.</p>
+          <p className="bill-rule pt-3 text-ink-soft">Empty for now. What you pick shows up here.</p>
         ) : (
           <>
             <ul className="bill-rule">
               {cart.items.map(i => (
-                <li key={i.dish_id} className="grid grid-cols-[1fr_auto] gap-x-3 border-b border-steel py-2.5">
-                  <div>
-                    <span className="mr-1.5 align-[-2px]"><VegMark type={i.veg_type} /></span>{i.name}
+                <li key={i.dish_id} className="group pop flex items-center gap-2 border-b border-pista py-1.5">
+                  <DishImage name={i.name} className="size-16 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="leading-tight"><span className="mr-1.5 align-[-2px]"><VegMark type={i.veg_type} /></span>{i.name}</p>
                     {i.added_by.length > 0 && <p className="text-sm text-ink-soft">Added by {i.added_by.join(', ')}</p>}
+                    <p className="font-semibold tabular-nums">{rupees(i.line_total)}</p>
                   </div>
-                  <p className="text-right font-semibold tabular-nums">{rupees(i.line_total)}</p>
-                  <div className="col-span-2 mt-1 flex items-center">
-                    <button className="grid size-9 place-items-center rounded-md border border-steel-line text-lg hover:border-leaf" disabled={busy}
-                      onClick={() => change(i.dish_id, i.quantity - 1)} aria-label={i.quantity === 1 ? `Remove ${i.name}` : `One less ${i.name}`}>−</button>
-                    <span className="w-9 text-center tabular-nums">{i.quantity}</span>
-                    <button className="grid size-9 place-items-center rounded-md border border-steel-line text-lg hover:border-leaf" disabled={busy}
-                      onClick={() => change(i.dish_id, i.quantity + 1)} aria-label={`One more ${i.name}`}>+</button>
+                  <div className="flex shrink-0 items-center rounded-full bg-rani-soft text-rani-deep">
+                    <button className="grid size-10 place-items-center rounded-full hover:bg-rani hover:text-white" disabled={busy}
+                      onClick={() => change(i.dish_id, i.quantity - 1)} aria-label={i.quantity === 1 ? `Remove ${i.name}` : `One less ${i.name}`}><Minus className="size-4" strokeWidth={3.4} /></button>
+                    <span key={i.quantity} className="bump min-w-5 text-center font-bold tabular-nums">{i.quantity}</span>
+                    <button className="grid size-10 place-items-center rounded-full hover:bg-rani hover:text-white" disabled={busy}
+                      onClick={() => change(i.dish_id, i.quantity + 1)} aria-label={`One more ${i.name}`}><Plus className="size-4" strokeWidth={3.4} /></button>
                   </div>
                 </li>
               ))}
             </ul>
-            <p className="flex items-baseline justify-between py-3 font-display text-2xl font-bold">
-              <span>Total</span><span className="tabular-nums">{rupees(cart.total)}</span>
+            <p className="flex items-baseline justify-between py-3 font-display text-3xl font-extrabold">
+              <span>Total</span><span key={cart.total} className="bump tabular-nums">{rupees(cart.total)}</span>
             </p>
-            {cart.warnings.map(w => <p key={w} className="mb-3 border-l-4 border-chilli pl-3 text-chilli">{w}</p>)}
+            {cart.warnings.map(w => <p key={w} className="problem mb-3">{w}</p>)}
 
             {!preview && <button className="btn-main w-full" onClick={review} disabled={busy}>Review order</button>}
             {preview && !asking && (
@@ -98,7 +100,7 @@ export function Bill() {
               <div className="bill-rule space-y-3 pt-3" role="alert">
                 <p><strong>{rupees(preview.total)} is above ₹2,000.</strong> Do you want to place this order?</p>
                 <div className="flex gap-2">
-                  <button className="btn-main flex-1" onClick={() => place(['over_budget', 'high_value'])} disabled={busy}>Yes, place it</button>
+                  <button className="btn-main flex-1" onClick={() => place(['over_budget', 'high_value'])} disabled={busy}><Check />Yes, place it</button>
                   <button className="btn-quiet" onClick={() => (setPreview(null), setAsking(false))}>Not now</button>
                 </div>
               </div>
@@ -107,7 +109,7 @@ export function Bill() {
         )}
         {problem && <p className="problem mt-3" role="alert">{problem}</p>}
       </section>
-      {placed && <Tracking key={placed.order_id} initial={placed} />}
+      {placed && <Tracking key={placed.order_id} initial={placed} city />}
       <GroupLink code={link.data?.code} onChange={link.reload} />
     </div>
   );
@@ -119,24 +121,24 @@ function GroupLink({ code, onChange }: { code?: string; onChange: () => void }) 
   const set = (method: 'POST' | 'DELETE') => api('/api/group', method).then(onChange, e => setProblem(e.message));
   if (!code) {
     return (
-      <div className="text-white">
-        <button className="min-h-11 font-semibold underline underline-offset-4 hover:text-turmeric" onClick={() => set('POST')}>Order with friends</button>
+      <>
+        <button className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white/45 font-display text-lg font-bold transition-colors hover:bg-white" onClick={() => set('POST')}><Friends />Order with friends</button>
         {problem && <p className="problem" role="alert">{problem}</p>}
-      </div>
+      </>
     );
   }
   const url = `${location.origin}/g/${code}`;
   return (
-    <div className="space-y-2 text-white">
-      <label htmlFor="group-link" className="block font-semibold">Friends can add dishes with this link</label>
+    <div className="pop space-y-2 rounded-3xl bg-white/45 p-4">
+      <label htmlFor="group-link" className="flex items-center gap-2 font-display text-lg font-bold"><Friends />Friends add dishes with this link</label>
       <div className="flex gap-2">
         <input id="group-link" className="field min-w-0" readOnly value={url} onFocus={e => e.target.select()} />
-        <button className="btn-main shrink-0" onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true), () => setProblem('Select the link and copy it by hand.'))}>
+        <button className="btn-main shrink-0 px-5" onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true), () => setProblem('Select the link and copy it by hand.'))}>
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      <p className="text-white/85">Your diet and allergies still apply, and only you can place the order.</p>
-      <button className="min-h-11 font-semibold underline underline-offset-4 hover:text-turmeric" onClick={() => set('DELETE')}>Stop sharing</button>
+      <p>Your diet and allergies still apply, and only you can place the order.</p>
+      <button className="btn-text" onClick={() => set('DELETE')}>Stop sharing</button>
       {problem && <p className="problem" role="alert">{problem}</p>}
     </div>
   );
