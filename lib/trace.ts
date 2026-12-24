@@ -21,6 +21,7 @@ export function describeTool(name: string, input: any, output?: any): string {
   const i = input ?? {};
   const o = output?.structuredContent;
   if (output?.isError) {
+    if (needsSecondYes(output)) return 'Not placed yet. This one needs a second yes';
     let message = output.content?.[0]?.text ?? 'that didn’t work';
     try {
       message = JSON.parse(message).error.message;
@@ -57,12 +58,14 @@ export function describeTool(name: string, input: any, output?: any): string {
   }
 }
 
+const needsSecondYes = (output: any): boolean => Boolean(output?.isError && output.content?.[0]?.text?.includes('ACKNOWLEDGEMENT_REQUIRED'));
+
 /** Whether a reply ended by asking for a yes, so that the chat can offer buttons for it. */
 export function awaitsYes(message: UIMessage | undefined): boolean {
   const tool: any = message?.role === 'assistant' ? message.parts.findLast(p => p.type === 'dynamic-tool') : null;
   if (tool?.state !== 'output-available') return false;
   if (tool.toolName === 'preview_order') return !tool.output.isError;
-  return tool.toolName === 'place_order' && Boolean(tool.output.isError) && tool.output.content[0].text.includes('ACKNOWLEDGEMENT_REQUIRED');
+  return tool.toolName === 'place_order' && needsSecondYes(tool.output);
 }
 
 export const textOf = (parts: UIMessage['parts']) => parts.map(p => (p.type === 'text' ? p.text : '')).filter(Boolean).join('\n');

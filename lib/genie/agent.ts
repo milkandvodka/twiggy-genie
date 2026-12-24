@@ -1,12 +1,12 @@
 /**
  * Genie: the chat agent. It works through the same MCP server as any other client, with one difference: the model is
- * never given place_order. When the user answers a preview with a plain yes, this file places the order itself.
+ * never given place_order. A separate reader decides whether the user agreed to the preview, and this file places the order.
  */
 import { createMCPClient } from '@ai-sdk/mcp';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import {
   convertToModelMessages, createUIMessageStream, generateId, isStepCount, streamText, toUIMessageStream,
-  type LanguageModel, type StepResult, type ToolSet, type UIMessage, type UIMessageChunk,
+  type LanguageModel, type LanguageModelUsage, type StepResult, type ToolSet, type UIMessage, type UIMessageChunk,
 } from 'ai';
 import * as z from 'zod';
 import type { User } from '../auth';
@@ -14,19 +14,21 @@ import type { Db } from '../db';
 import { AppError, type ErrorCode } from '../errors';
 import { buildServer } from '../mcp';
 import { parse } from '../profile';
-import type { Acknowledgement, Order, Preview } from '../schemas';
-import { conversationLanguage, isPlainYes, type Language } from './confirm';
+import type { Acknowledgement, Preview } from '../schemas';
+import { describeTool, textOf } from '../trace';
 import { loadHistory, recentUserTexts, saveMessage } from './history';
 import { genieModel, GENIE_OPTIONS } from './model';
 import { buildInstructions } from './prompt';
-import { MODEL_DOWN, placedText, previewText, secondAskText, STALE } from './replies';
-import { withStated } from './stated';
+import { read, stricter, type Reading } from './reader';
 
 const MAX_STEPS = 10;
 const TURN_TIMEOUT_MS = 90_000;
 const PER_USER_DAILY = 150;
 /** Older turns keep their words but lose their tool results, which are long and out of date. */
 const TURNS_WITH_TOOLS = 2;
+
+const MODEL_DOWN =
+  'I’m having trouble thinking right now, so I can’t help by chat. Nothing was ordered. You can still browse menus, change your cart and order from the cart panel, or try me again in a minute.';
 
 const messageText = z.string().trim().min(1, 'Type a message first').max(2000, 'Please keep it under 2,000 characters');
 
@@ -36,10 +38,15 @@ interface ToolResult {
   structuredContent?: unknown;
   content?: { type: string; text?: string }[];
 }
+/** A tool call that has been made. */
+interface Done {
+  toolName: string;
+  input: Record<string, unknown>;
+  output: ToolResult;
+}
 interface ToolError {
   code: ErrorCode;
   message: string;
-  order_id?: string;
 }
 
 function errorOf(result: ToolResult): ToolError | null {
@@ -56,22 +63,28 @@ interface ChatInput {
   db: Db;
   user: User;
   text: string;
-  /** Tests pass a scripted model. */
+  /** The user pressed the button that places the order they were shown. There is nothing to interpret then. */
+  confirmed?: boolean;
+  /** The user spoke, so the reply will be read aloud. */
+  spoken?: boolean;
+  /** Tests pass a scripted model, and one that reads. */
   model?: LanguageModel;
+  reader?: LanguageModel;
 }
 
 /** Answers one message. The reply streams out, and is saved once it is complete. */
-export async function chat({ db, user: saved, text: input, model }: ChatInput): Promise<ReadableStream<UIMessageChunk>> {
+export async function chat({ db, user, text: input, confirmed, spoken = false, model, reader }: ChatInput): Promise<ReadableStream<UIMessageChunk>> {
   const text = parse(messageText, input);
-  await checkLimits(db, saved);
+  await checkLimits(db, user);
   const started = Date.now();
-  const history = await loadHistory(db, saved.id);
+  const history = await loadHistory(db, user.id);
   const message: UIMessage = { id: generateId(), role: 'user', parts: [{ type: 'text', text }] };
-  await saveMessage(db, saved.id, message);
-  const said = await recentUserTexts(db, saved.id);
-  // Everything below, the tools included, works for this stricter user: "I'm allergic to soy" counts once it is said.
-  const user = withStated(saved, said);
-  const language = conversationLanguage(said);
+  await saveMessage(db, user.id, message);
+  const pending = pendingConfirmation(history.at(-1));
+  const pressed = Boolean(confirmed && pending);
+  // Read while the agent is already working. If reading fails, nothing counts as a yes and the profile still applies.
+  const reading: Promise<Reading | null> = read(await recentUserTexts(db, user.id), pending && textOf(history.at(-1)!.parts), reader)
+    .catch(error => (console.error(error), null));
 
   return createUIMessageStream({
     generateId,
@@ -79,15 +92,19 @@ export async function chat({ db, user: saved, text: input, model }: ChatInput): 
     onError: error => (console.error(error), 'Something went wrong. Nothing was ordered.'),
     onEnd: ({ responseMessage }) => saveMessage(db, user.id, responseMessage),
     execute: async ({ writer }) => {
-      const handler = createMcpHandler(() => buildServer(db, user));
+      let eater = user;
+      const handler = createMcpHandler(() => buildServer(db, eater));
       const client = await createMCPClient({
         transport: { type: 'http', url: 'http://twiggy.internal/mcp', fetch: (url, init) => handler.fetch(new Request(url, init)) },
       });
+      // No tool runs before the limits in the conversation are known: from then on "I'm allergic to soy" counts like the profile.
+      const limitsApply = reading.then(r => void (r && (eater = stricter(user, r.limits))));
       try {
-        const turn = new Turn({ db, user, language, writer: c => writer.write(c), client, model });
-        const pending = isPlainYes(text) ? pendingConfirmation(history.at(-1)) : null;
-        const usage = pending ? await turn.placeOrder(pending) : await turn.think([...history, message]);
-        writer.write({ type: 'message-metadata', messageMetadata: { ...usage, ms: Date.now() - started } });
+        const turn = new Turn({ db, user, spoken, messages: [...history, message], writer: c => writer.write(c), client, limitsApply, model });
+        if (pending && (pressed || (await reading)?.agrees)) await turn.placeOrder(pending);
+        else await turn.think();
+        const read = await reading; // null if it failed
+        writer.write({ type: 'message-metadata', messageMetadata: { ...turn.usageWith(read?.usage), language: read?.language, failed: turn.failed || !read, ms: Date.now() - started } });
       } finally {
         await client.close();
       }
@@ -113,7 +130,7 @@ interface Pending {
 /**
  * What a yes would agree to: whatever the previous reply ended by showing. Anything said in between makes it null.
  * The preview shows the budget warning, so one yes covers that. Above ₹2,000 the order comes back with a second
- * question, and only a yes to that question covers it.
+ * question, and only a yes to that question covers it. Whether the message is a yes is for the reader to say.
  */
 function pendingConfirmation(last: UIMessage | undefined): Pending | null {
   const part = last?.role === 'assistant' ? last.parts.findLast(p => p.type === 'dynamic-tool') : undefined;
@@ -129,16 +146,35 @@ function pendingConfirmation(last: UIMessage | undefined): Pending | null {
 }
 
 type Client = Awaited<ReturnType<typeof createMCPClient>>;
-interface Usage {
-  model_calls: number;
-  input_tokens: number;
-  cached_tokens: number;
-  output_tokens: number;
+
+interface TurnInput {
+  db: Db;
+  user: User;
+  spoken: boolean;
+  messages: UIMessage[];
+  writer: (chunk: UIMessageChunk) => void;
+  client: Client;
+  limitsApply: Promise<void>;
+  model?: LanguageModel;
 }
 
 /** One reply in progress. */
 class Turn {
-  constructor(private readonly o: { db: Db; user: User; language: Language; writer: (chunk: UIMessageChunk) => void; client: Client; model?: LanguageModel }) {}
+  private used: LanguageModelUsage[] = [];
+  /** The model couldn't be reached at some point, so this reply says little about how good Genie is. */
+  failed = false;
+  constructor(private readonly o: TurnInput) {}
+
+  usageWith(reading: LanguageModelUsage | undefined) {
+    const all = reading ? [...this.used, reading] : this.used;
+    const sum = (pick: (u: LanguageModelUsage) => number | undefined) => all.reduce((n, u) => n + (pick(u) ?? 0), 0);
+    return {
+      model_calls: all.length,
+      input_tokens: sum(u => u.inputTokens),
+      cached_tokens: sum(u => u.inputTokenDetails.cacheReadTokens),
+      output_tokens: sum(u => u.outputTokens),
+    };
+  }
 
   private say(text: string): void {
     const id = generateId();
@@ -149,88 +185,74 @@ class Turn {
   }
 
   /** Calls a tool ourselves, visibly, exactly as if the model had. */
-  private async call(toolName: string, input: Record<string, unknown>): Promise<ToolResult> {
+  private async call(toolName: string, input: Record<string, unknown>): Promise<Done> {
+    await this.o.limitsApply;
     const toolCallId = generateId();
     this.o.writer({ type: 'start-step' });
     this.o.writer({ type: 'tool-input-available', toolCallId, toolName, input, dynamic: true });
     const output = (await this.o.client.callTool({ name: toolName, arguments: input })) as ToolResult;
     this.o.writer({ type: 'tool-output-available', toolCallId, output, dynamic: true });
-    return output;
+    return { toolName, input, output };
   }
 
-  /** The user said yes. No model is involved, so nothing can be misread or talked into. */
-  async placeOrder(pending: Pending): Promise<Usage> {
-    const result = await this.call('place_order', { ...pending });
-    const error = errorOf(result);
-    if (!error) {
-      this.say(placedText(result.structuredContent as Order, this.o.language));
-    } else if (error.code === 'ACKNOWLEDGEMENT_REQUIRED') {
-      const [{ total }] = await this.o.db.query<{ total: number }>('select total from confirmations where id = $1', [pending.confirmation_id]);
-      this.say(secondAskText(total, this.o.language));
-    } else if (error.code === 'CONFIRMATION_USED') {
-      this.say(`That order is already placed (${error.order_id}), so I haven’t ordered it again.`);
-    } else if (STALE[error.code]) {
-      this.say(STALE[error.code]!);
-      await this.preview();
-    } else {
-      this.say(`Nothing was ordered. ${error.message}`);
-    }
-    return { model_calls: 0, input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
+  /** The user agreed. Code places the order; the model only puts the outcome into words. */
+  async placeOrder(pending: Pending): Promise<void> {
+    const placed = await this.call('place_order', { ...pending });
+    const code = errorOf(placed.output)?.code;
+    // Too late for that preview, so nothing was ordered: show what the cart is now.
+    const again = code === 'CART_CHANGED' || code === 'CONFIRMATION_EXPIRED' ? [await this.call('preview_order', {})] : [];
+    await this.conclude([placed, ...again]);
   }
 
-  private async preview(): Promise<void> {
-    const result = await this.call('preview_order', {});
-    const error = errorOf(result);
-    this.say(error ? `This can’t be ordered as it is. ${error.message}` : previewText(result.structuredContent as Preview, this.o.language));
-  }
-
-  /** Lets the model work on the request, then makes sure that a changed cart always ends in an up-to-date preview. */
-  async think(messages: UIMessage[]): Promise<Usage> {
-    const { db, user, writer } = this.o;
+  /** Lets the agent work on the request, then makes sure that a changed cart always ends in an up-to-date preview. */
+  async think(): Promise<void> {
     const versionBefore = await this.cartVersion();
     const { place_order: _withheld, ...mcpTools } = await this.o.client.tools();
-    const tools = forModel(mcpTools as ToolSet);
+    const tools = forModel(mcpTools as ToolSet, this.o.limitsApply);
+    const { steps, failed } = await this.stream(await this.instructions(), tools);
 
-    let steps: StepResult<ToolSet, any>[] = [];
+    const results = steps.flatMap(s => s.toolResults);
+    const shown = results.findLast(r => r.toolName === 'preview_order' && !(r.output as ToolResult).isError);
+    const changed = (await this.cartVersion()) !== versionBefore && (await this.cartHasItems());
+    const upToDate = shown && (await this.isCurrent(((shown.output as ToolResult).structuredContent as Preview).confirmation_id));
+    if (failed) this.say(MODEL_DOWN);
+    // A yes counts for whatever tool came last, so that has to be the current preview.
+    if (changed && !(upToDate && results.at(-1) === shown)) await this.conclude([await this.call('preview_order', {})]);
+    else if (!failed && !steps.at(-1)?.text.trim()) await this.conclude(shown ? [{ toolName: 'preview_order', input: {}, output: shown.output as ToolResult }] : []);
+  }
+
+  /** Has the model tell the user what the app itself has just done. */
+  private async conclude(done: Done[]): Promise<void> {
+    const events = done.map(d => `${d.toolName}: ${forReading(d.output)}`).join('\n');
+    const { steps, failed } = await this.stream(`${await this.instructions()}\n\nTHE APP HAS JUST DONE THIS\n${events || 'Nothing.'}\nTell the user in one to three sentences. You have no tools now.`);
+    // The cards in the chat already show the facts, so this only has to be true, not eloquent.
+    if (failed || !steps.some(s => s.text.trim())) this.say(done.map(d => `${describeTool(d.toolName, d.input, d.output)}.`).join(' ') || MODEL_DOWN);
+  }
+
+  private instructions(): Promise<string> {
+    return buildInstructions(this.o.db, this.o.user, this.o.spoken);
+  }
+
+  private async stream(instructions: string, tools?: ToolSet) {
+    const steps: StepResult<ToolSet, any>[] = [];
     let failed = false;
     const result = streamText({
       model: this.o.model ?? genieModel(),
       ...GENIE_OPTIONS,
-      instructions: await buildInstructions(db, user, this.o.language),
-      messages: await convertToModelMessages(trim(messages), { tools, ignoreIncompleteToolCalls: true }),
+      instructions,
+      messages: await convertToModelMessages(trim(this.o.messages), { tools, ignoreIncompleteToolCalls: true }),
       tools,
-      // A lone, successful preview is the end of the turn: what follows is ours to say, and waiting for the model would only be slower.
-      stopWhen: [isStepCount(MAX_STEPS), ({ steps }) => {
-        const [only, ...others] = steps.at(-1)!.toolResults;
-        return !others.length && only?.toolName === 'preview_order' && !(only.output as ToolResult).isError;
-      }],
+      stopWhen: isStepCount(tools ? MAX_STEPS : 1),
       abortSignal: AbortSignal.timeout(TURN_TIMEOUT_MS),
       onError: ({ error }) => console.error(error),
-      onStepEnd: step => void (steps = [...steps, step]),
+      onStepEnd: step => void (steps.push(step), this.used.push(step.usage)),
     });
     for await (const chunk of toUIMessageStream({ stream: result.stream, sendStart: false, sendFinish: false, sendReasoning: false })) {
       if (chunk.type === 'error' || chunk.type === 'abort') failed = true;
-      else writer(chunk);
+      else this.o.writer(chunk);
     }
-
-    const shown = steps.flatMap(s => s.toolResults).findLast(r => r.toolName === 'preview_order' && !(r.output as ToolResult).isError);
-    const preview = shown && ((shown.output as ToolResult).structuredContent as Preview);
-    if (failed) this.say(MODEL_DOWN);
-    if (preview && (await this.isCurrent(preview.confirmation_id))) {
-      this.say(previewText(preview, this.o.language));
-    } else if ((await this.cartVersion()) !== versionBefore && (await this.cartHasItems())) {
-      await this.preview();
-    } else if (!failed && !steps.some(s => s.text.trim())) {
-      this.say('Sorry, I got stuck on that one. Could you put it another way?');
-    }
-
-    const sum = (pick: (s: StepResult<ToolSet, any>) => number | undefined) => steps.reduce((n, s) => n + (pick(s) ?? 0), 0);
-    return {
-      model_calls: steps.length,
-      input_tokens: sum(s => s.usage.inputTokens),
-      cached_tokens: sum(s => s.usage.inputTokenDetails.cacheReadTokens),
-      output_tokens: sum(s => s.usage.outputTokens),
-    };
+    this.failed ||= failed;
+    return { steps, failed };
   }
 
   private async cartVersion(): Promise<number> {
@@ -259,12 +281,17 @@ function trim(messages: UIMessage[]): UIMessage[] {
     .filter(m => m.parts.some(p => p.type === 'text' || p.type === 'dynamic-tool'));
 }
 
+/** What the model reads of a tool's result. The user's address is taken out: it has no use for it. */
+function forReading({ isError, structuredContent, content }: ToolResult): string {
+  return isError ? (content?.[0]?.text ?? 'The tool failed.') : JSON.stringify(structuredContent, (key, value) => (key === 'address' ? undefined : value));
+}
+
 /**
- * Two adjustments to the MCP tools. Calls made together run one after another, so "remove this, add that" happens in
- * that order. And the user's address is taken out of what the model reads: it has no use for it.
+ * The MCP tools with two adjustments. None runs until the limits in the conversation are known. And calls made
+ * together run one after another, so "remove this, add that" happens in that order.
  */
-function forModel(tools: ToolSet): ToolSet {
-  let queue: Promise<unknown> = Promise.resolve();
+function forModel(tools: ToolSet, limitsApply: Promise<void>): ToolSet {
+  let queue: Promise<unknown> = limitsApply;
   return Object.fromEntries(
     Object.entries(tools).map(([name, tool]) => [name, {
       ...tool,
@@ -273,12 +300,7 @@ function forModel(tools: ToolSet): ToolSet {
         queue = run.catch(() => {});
         return run;
       },
-      toModelOutput: ({ output }: { output: unknown }) => {
-        const { isError, structuredContent, content } = output as ToolResult;
-        return isError
-          ? { type: 'error-text', value: content?.[0]?.text ?? 'The tool failed.' }
-          : { type: 'text', value: JSON.stringify(structuredContent, (key, value) => (key === 'address' ? undefined : value)) };
-      },
+      toModelOutput: ({ output }: { output: unknown }) => ({ type: (output as ToolResult).isError ? 'error-text' : 'text', value: forReading(output as ToolResult) }),
     }]),
   ) as ToolSet;
 }
