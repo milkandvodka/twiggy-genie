@@ -1,11 +1,10 @@
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { Consent } from '@/components/Consent';
 import { getDb } from '@/lib/db';
 import { describe } from '@/lib/mcp';
 import { authorizationRequest, denial } from '@/lib/oauth';
-import { pageUser } from '@/lib/page-user';
+import { pageOrigin, pageUser } from '@/lib/page-user';
 
 export const metadata = { title: 'Connect an assistant' };
 
@@ -14,8 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const user = await pageUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(`/oauth/authorize?${new URLSearchParams(params)}`)}`);
 
-  const h = await headers();
-  const origin = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}`;
+  const origin = await pageOrigin();
   const asked = await authorizationRequest(getDb(), origin, params).catch(error => ({ problem: describe(error).message }));
   if ('problem' in asked) {
     return (

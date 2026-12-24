@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { userFromToken, type User } from './auth';
 import { getDb } from './db';
@@ -13,4 +13,10 @@ export async function pageUser(): Promise<User | null> {
 
 export async function requireUser(): Promise<User> {
   return (await pageUser()) ?? redirect('/login');
+}
+
+/** This site's own address, as the browser sees it. */
+export async function pageOrigin(): Promise<string> {
+  const h = await headers();
+  return `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}`;
 }

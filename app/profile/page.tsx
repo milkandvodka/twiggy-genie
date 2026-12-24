@@ -1,7 +1,7 @@
 import { Header } from '@/components/Header';
 import { ProfileForm } from '@/components/ProfileForm';
 import { LogOut, Tokens } from '@/components/Tokens';
-import { requireUser } from '@/lib/page-user';
+import { pageOrigin, requireUser } from '@/lib/page-user';
 
 export const metadata = { title: 'Profile' };
 
@@ -16,7 +16,7 @@ export default async function ProfilePage() {
           <p className="mb-6 mt-2 text-ink-soft">Every search and every order follows what you set here.</p>
           <ProfileForm user={user} />
         </section>
-        <Tokens />
+        <Tokens address={`${await pageOrigin()}/mcp`} />
       </main>
     </>
   );
