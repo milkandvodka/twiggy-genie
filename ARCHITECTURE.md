@@ -70,9 +70,11 @@ Code does what must never depend on a model's mood. It compares facts: this dish
 - If the reader can't be reached, nothing counts as a yes. The button under the bill still works, because it needs no reading.
 - If an unknown allergy word can't be looked up, the profile is refused with the names to use instead. It is never saved half understood.
 
-**Reading a yes carefully.** The reader first translates the message literally, then judges it, and is told that doubt means no. That order matters: in testing, "do kardo" ("make it two") was first read as "do it". `npm run evals:understanding` holds this and 43 other cases.
+**Reading a yes carefully.** The reader first translates the message literally, then judges it, and is told that doubt means no. That order matters: in testing, "do kardo" ("make it two") was first read as "do it". `npm run evals:understanding` holds this and 52 other cases.
 
 **No box to fill.** The reader's answer has no field for allergens on its own. Each limit is an entry that starts with the customer's exact words. Before that, "fish fry and crab masala" came back as a shellfish allergy, simply because there was a list waiting for allergens.
+
+**Facts from the model, conclusions from code.** For "butter chicken for me, dal for my girlfriend, she's veg", the reader lists who eats and which diet each of them named. Code then applies a diet to the order only as far as everyone who eats shares it. When we asked the model for that conclusion directly, it took dinner for a vegetarian dad for a mixed order, every time. An allergy counts for the whole order, whoever has it. One person's own diet inside a mixed order is the exception to "rules live in code": the agent is told about it and picks the dish, but the tools can't know who eats which plate.
 
 **What this costs in time.** The reader answers the questions about a yes only when there is an order to agree to, and the agent asks for the cart change and its preview in one step.
 
@@ -87,7 +89,7 @@ A prompt can ask a model to wait for a yes. It can't make it wait, and other peo
 
 Above ₹2,000, or above the user's budget, the preview lists `required_acknowledgements`. `place_order` refuses until the client passes them back.
 
-Genie goes one step further: the agent isn't given `place_order`. When the reader finds a clear yes, and the previous reply ended with a preview, our code places the order. "Yes, but make it two" is a change, so it goes to the agent.
+Genie goes one step further: the agent isn't given `place_order`. When the reader finds a clear yes, and Genie's last reply asked whether to place the order, our code places the order that was last shown. A question in between ("does it have nuts?") doesn't lose it, because the confirmation id still only fits that exact cart. Above ₹2,000 only an answer straight to the second question counts. "Yes, but make it two" is a change, so it goes to the agent.
 
 **The limit of this.** With an outside assistant, we can prove that a preview was made and that nothing changed since. We can't prove that a person read it. That depends on the assistant, and `place_order` is marked as destructive so that clients ask first.
 
@@ -177,5 +179,5 @@ erDiagram
 - `npm test` runs the whole suite on Postgres compiled to WebAssembly, so it needs no setup. With `TEST_DATABASE_URL` it runs the same tests on a real server, where simultaneous orders really are simultaneous. CI does both.
 - The MCP tests use the official client against the real HTTP handler, on the current and the older protocol versions.
 - The agent tests use a scripted model and a scripted reader that do exactly what a test says, including misbehaving. They show that the rules hold whatever a model answers. Whether the real one answers well is what the evals measure. The voice tests use stand-ins for both speech services.
-- `npm run evals:understanding` asks the real model what 44 messages, words and profiles mean.
+- `npm run evals:understanding` asks the real model what 53 messages, words and profiles mean.
 - `npm run mcp-check` and `npm run evals` test a running deployment. See the README.
