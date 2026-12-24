@@ -94,6 +94,17 @@ describe('speaking', () => {
     expect(text.length).toBeGreaterThan(400);
     expect(text.endsWith(sentence.trim())).toBe(true);
   });
+
+  test('when the credits run out, says voice is unavailable and logs the reason for us', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const get = vi.fn(async () => Response.json({ error: { message: 'No credits available.', code: 'insufficient_quota_error' } }, { status: 402 }));
+    const error = await speak(db, user, hi, get as any).catch(e => e);
+    expect(error).toMatchObject({ code: 'UNAVAILABLE', status: 503 });
+    expect(error.message).toBe('Voice isn’t available right now. You can still type.');
+    expect(String(log.mock.calls[0][0])).toContain('api.sarvam.ai answered 402');
+    expect(String(log.mock.calls[0][0])).not.toContain('secret');
+    log.mockRestore();
+  });
 });
 
 describe('limits', () => {
