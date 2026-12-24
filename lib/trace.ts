@@ -64,3 +64,11 @@ export function awaitsYes(message: UIMessage | undefined): boolean {
   if (tool.toolName === 'preview_order') return !tool.output.isError;
   return tool.toolName === 'place_order' && Boolean(tool.output.isError) && tool.output.content[0].text.includes('ACKNOWLEDGEMENT_REQUIRED');
 }
+
+export const textOf = (parts: UIMessage['parts']) => parts.map(p => (p.type === 'text' ? p.text : '')).filter(Boolean).join('\n');
+
+/** The part of a reply to read aloud: what came of the tools, not the "let me look" before them. */
+export function worthSaying(message: UIMessage): string {
+  const firstTool = message.parts.findIndex(p => p.type === 'dynamic-tool');
+  return textOf(message.parts.slice(firstTool + 1)) || textOf(message.parts);
+}
