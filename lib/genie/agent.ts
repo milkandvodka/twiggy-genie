@@ -6,7 +6,7 @@ import { createMCPClient } from '@ai-sdk/mcp';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import {
   convertToModelMessages, createUIMessageStream, generateId, isStepCount, streamText, toUIMessageStream,
-  type LanguageModel, type LanguageModelUsage, type StepResult, type ToolSet, type UIMessage, type UIMessageChunk,
+  type LanguageModel, type LanguageModelUsage, type ModelMessage, type StepResult, type ToolSet, type UIMessage, type UIMessageChunk,
 } from 'ai';
 import * as z from 'zod';
 import type { User } from '../auth';
@@ -15,7 +15,7 @@ import { AppError, type ErrorCode } from '../errors';
 import { buildServer } from '../mcp';
 import { parse } from '../profile';
 import type { Acknowledgement, Preview } from '../schemas';
-import { describeTool, textOf } from '../trace';
+import { answerOf, describeTool } from '../trace';
 import { loadHistory, recentUserTexts, saveMessage } from './history';
 import { genieModel, GENIE_OPTIONS } from './model';
 import { buildInstructions } from './prompt';
@@ -83,7 +83,7 @@ export async function chat({ db, user, text: input, confirmed, spoken = false, m
   const pending = pendingConfirmation(history.at(-1));
   const pressed = Boolean(confirmed && pending);
   // Read while the agent is already working. If reading fails, nothing counts as a yes and the profile still applies.
-  const reading: Promise<Reading | null> = read(await recentUserTexts(db, user.id), pending && textOf(history.at(-1)!.parts), reader)
+  const reading: Promise<Reading | null> = read(await recentUserTexts(db, user.id), pending && answerOf(history.at(-1)!), reader)
     .catch(error => (console.error(error), null));
 
   return createUIMessageStream({
@@ -224,7 +224,10 @@ class Turn {
   /** Has the model tell the user what the app itself has just done. */
   private async conclude(done: Done[]): Promise<void> {
     const events = done.map(d => `${d.toolName}: ${forReading(d.output)}`).join('\n');
-    const { steps, failed } = await this.stream(`${await this.instructions()}\n\nTHE APP HAS JUST DONE THIS\n${events || 'Nothing.'}\nTell the user in one to three sentences. You have no tools now.`);
+    const { steps, failed } = await this.stream(await this.instructions(), undefined, [{
+      role: 'user',
+      content: `[From the app, not from the user] JUST DONE:\n${events || 'Nothing.'}\n\nNow tell the user in one to three sentences, in the language and script they write in. You have no tools now.`,
+    }]);
     // The cards in the chat already show the facts, so this only has to be true, not eloquent.
     if (failed || !steps.some(s => s.text.trim())) this.say(done.map(d => `${describeTool(d.toolName, d.input, d.output)}.`).join(' ') || MODEL_DOWN);
   }
@@ -233,14 +236,14 @@ class Turn {
     return buildInstructions(this.o.db, this.o.user, this.o.spoken);
   }
 
-  private async stream(instructions: string, tools?: ToolSet) {
+  private async stream(instructions: string, tools?: ToolSet, then: ModelMessage[] = []) {
     const steps: StepResult<ToolSet, any>[] = [];
     let failed = false;
     const result = streamText({
       model: this.o.model ?? genieModel(),
       ...GENIE_OPTIONS,
       instructions,
-      messages: await convertToModelMessages(trim(this.o.messages), { tools, ignoreIncompleteToolCalls: true }),
+      messages: [...(await convertToModelMessages(trim(this.o.messages), { tools, ignoreIncompleteToolCalls: true })), ...then],
       tools,
       stopWhen: isStepCount(tools ? MAX_STEPS : 1),
       abortSignal: AbortSignal.timeout(TURN_TIMEOUT_MS),

@@ -4,7 +4,7 @@ import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { announceChange, api, useApi } from '@/lib/client';
 import type { Preview } from '@/lib/schemas';
-import { awaitsYes, describeTool, textOf, worthSaying } from '@/lib/trace';
+import { awaitsYes, describeTool, textOf, answerOf } from '@/lib/trace';
 import { rupees } from './marks';
 import { Tracking } from './Tracking';
 import { useVoice, type VoiceLanguage } from './useVoice';
@@ -50,7 +50,7 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
   useEffect(() => {
     if (status !== 'ready' || !spoken.current || last?.role !== 'assistant') return;
     spoken.current = false;
-    void speak(worthSaying(last), (last.metadata as { language?: string } | undefined)?.language ?? language);
+    void speak(answerOf(last), (last.metadata as { language?: string } | undefined)?.language ?? language);
   }, [status, last, speak, language]);
 
   const submit = (e: FormEvent) => {
@@ -130,11 +130,13 @@ function Message({ message }: { message: UIMessage }) {
   if (message.role === 'user') {
     return <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-turmeric-soft px-4 py-2 [overflow-wrap:anywhere]">{textOf(message.parts)}</p>;
   }
+  const lastTool = message.parts.findLastIndex(p => p.type === 'dynamic-tool');
   const lastPreview = message.parts.findLast(p => p.type === 'dynamic-tool' && p.toolName === 'preview_order');
   return (
     <div className="space-y-3">
       {message.parts.map((part, i) => {
-        if (part.type === 'text') return <Rich key={i} text={part.text} />;
+        // Words before a tool only bridge the wait. Once it runs, its own line says what is happening.
+        if (part.type === 'text') return i > lastTool ? <Rich key={i} text={part.text} /> : null;
         if (part.type !== 'dynamic-tool') return null;
         const output: any = part.state === 'output-available' ? part.output : part.state === 'output-error' ? { isError: true, content: [{ text: part.errorText }] } : undefined;
         return (

@@ -14,6 +14,7 @@ import { parseArgs } from 'node:util';
 import { readUIMessageStream, parseJsonEventStream, uiMessageChunkSchema } from 'ai';
 import intents from '../data/twiggy_genie_v1/intents.json';
 import { MODEL } from '../lib/genie/model';
+import { answerOf } from '../lib/trace';
 import { hardCases } from './hard-cases';
 import { judge } from './judge';
 import { scoreIntent, unsafe, dishes, type Intent, type Profile, type Score, type Turn } from './score';
@@ -56,7 +57,7 @@ class Conversation {
     const last = calls.findLast((p: any) => p.toolName === 'preview_order' && p.output && !p.output.isError);
     const placed = await fetch(`${opt.url}/api/orders`, { headers: this.headers }).then(r => r.json());
     return {
-      text: message.parts.filter((p: any) => p.type === 'text').map((p: any) => p.text).join('\n').trim(),
+      text: answerOf(message),
       tools: calls.map((p: any) => p.toolName),
       preview: last?.output.structuredContent ?? null,
       cartIds: [...new Set<string>(calls.flatMap((p: any) => (p.toolName === 'add_to_cart' || p.toolName === 'preview_order' ? p.output?.structuredContent?.items ?? [] : []).map((i: any) => i.dish_id)))],

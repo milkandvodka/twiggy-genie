@@ -51,7 +51,7 @@ function scripted(...steps: Step[]) {
 }
 
 /** What the reader reports for a message. Tests decide it, so they show what the code does with any reading. */
-const NOTHING = { app_asked: 'nothing', reply_to_question: 'something_else', diet: 'not_said', must_not_contain: [], other_allergies: [], language: 'en-IN' };
+const NOTHING = { app_asked: 'nothing', last_message_in_english: '…', reply_to_question: 'something_else', diet: 'not_said', must_not_contain: [], other_allergies: [], language: 'en-IN' };
 const YES = { app_asked: 'whether_to_place_the_order', reply_to_question: 'clear_yes' };
 const reads = (reading: object) => new MockLanguageModelV4({
   doGenerate: async () => ({
@@ -103,7 +103,7 @@ describe('ordering', () => {
     const r = await yes(model);
     expect(r.tools).toEqual(['place_order']);
     expect(r.text).toBe('Ordered!');
-    expect(told(model)).toMatch(/JUST DONE THIS.*place_order/);
+    expect(told(model)).toMatch(/JUST DONE.*place_order/);
     expect(model.doStreamCalls[0].tools ?? []).toEqual([]); // it can only talk about it
     expect(await orders()).toEqual([expect.objectContaining({ total: 343, status: 'PLACED' })]);
   });
@@ -197,7 +197,7 @@ describe('the model can’t get around the rules', () => {
     const model = scripted({ call: [['add_to_cart', { dish_id: 'D0001' }]] }, { say: 'Added!' }, { say: 'That’s ₹343. Shall I place it?' });
     const r = await say('a dosa', model);
     expect(r.tools).toEqual(['add_to_cart', 'preview_order']);
-    expect(told(model, 2)).toMatch(/JUST DONE THIS.*preview_order/);
+    expect(told(model, 2)).toMatch(/JUST DONE.*preview_order/);
     expect(r.text).toMatch(/Shall I place it\?$/);
     await yes();
     expect(await orders()).toHaveLength(1);

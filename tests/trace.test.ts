@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { awaitsYes, describeTool, worthSaying } from '@/lib/trace';
+import { awaitsYes, describeTool, answerOf } from '@/lib/trace';
 
 const ok = (structuredContent: unknown) => ({ structuredContent });
 const failed = (message: string) => ({ isError: true, content: [{ type: 'text', text: JSON.stringify({ error: { code: 'X', message } }) }] });
@@ -48,12 +48,12 @@ describe('the yes button', () => {
   ])('after %s: %s', (_what, message, expected) => expect(awaitsYes(message as any)).toBe(expected));
 });
 
-describe('what is read aloud', () => {
+describe('the answer in a reply', () => {
   const text = (t: string) => ({ type: 'text', text: t });
   const tool = { type: 'dynamic-tool', toolName: 'search_restaurants' };
   test.each([
-    ['the answer, without the "let me look" before it', [text('Let me look.'), tool, text('A crisp dosa.'), tool, text('Shall I place this order?')], 'A crisp dosa.\nShall I place this order?'],
+    ['the answer, without the "let me look" before it', [text('Let me look.'), tool, text('A crisp dosa.'), tool, text('Shall I place this order?')], 'Shall I place this order?'],
     ['everything when no tool was used', [text('What are you in the mood for?')], 'What are you in the mood for?'],
     ['everything when nothing follows the tools', [text('Here you go.'), tool], 'Here you go.'],
-  ])('%s', (_name, parts, expected) => expect(worthSaying({ id: 'm', role: 'assistant', parts } as any)).toBe(expected));
+  ])('%s', (_name, parts, expected) => expect(answerOf({ id: 'm', role: 'assistant', parts } as any)).toBe(expected));
 });

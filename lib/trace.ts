@@ -70,8 +70,7 @@ export function awaitsYes(message: UIMessage | undefined): boolean {
 
 export const textOf = (parts: UIMessage['parts']) => parts.map(p => (p.type === 'text' ? p.text : '')).filter(Boolean).join('\n');
 
-/** The part of a reply to read aloud: what came of the tools, not the "let me look" before them. */
-export function worthSaying(message: UIMessage): string {
-  const firstTool = message.parts.findIndex(p => p.type === 'dynamic-tool');
-  return textOf(message.parts.slice(firstTool + 1)) || textOf(message.parts);
+/** What a reply comes down to: the text after its last tool, not a "let me look" before one. */
+export function answerOf({ parts }: Pick<UIMessage, 'parts'>): string {
+  return textOf(parts.slice(parts.findLastIndex(p => p.type === 'dynamic-tool') + 1)) || textOf(parts);
 }
