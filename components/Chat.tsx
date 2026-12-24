@@ -102,6 +102,7 @@ export function Chat({ name, history, canListen }: { name: string; history: UIMe
   const [mood, line] =
     listening.state === 'on' ? ['listening', 'I’m listening. Tap Send when you’re done'] as const
     : listening.state === 'starting' ? ['listening', 'Opening the microphone'] as const
+    : listening.state === 'finishing' ? ['listening', 'Got it'] as const
     : busy ? ['thinking', current?.state === 'input-available' ? describeTool(current.toolName, current.input) : 'Let me think'] as const
     : cheering ? ['celebrating', 'Ordered! Watch it come'] as const
     : voice.state === 'speaking' ? ['speaking', 'Reading it to you'] as const

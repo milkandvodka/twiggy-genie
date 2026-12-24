@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import { Mic, Muted, Send, Speaker, Spinner, Stop } from './icons';
-import type { useListening } from './useListening';
+import { getPass, type useListening } from './useListening';
 import type { useSpeaking } from './useSpeaking';
 
 interface Props {
@@ -32,10 +32,10 @@ export function Composer({ draft, onDraft, onSend, busy, canListen, listening, o
       <div className="mx-auto max-w-3xl">
         <div className={`flex items-end gap-2 rounded-[1.9rem] border-2 bg-white p-1.5 transition-colors ${hearing ? 'border-rani' : 'border-line focus-within:border-rani'}`}>
           {canListen && (
-            <button type="button" onClick={hearing ? () => void listening.stop() : onTalk} disabled={busy}
+            <button type="button" onPointerEnter={() => void getPass().catch(() => {})} onClick={hearing ? () => void listening.stop() : onTalk} disabled={busy || listening.state === 'finishing'}
               className={`flex h-12 shrink-0 items-center gap-2 rounded-full px-3.5 font-display text-lg font-bold transition-colors disabled:opacity-40 ${hearing ? 'bg-ink text-white' : 'bg-marigold text-ink hover:bg-marigold-soft'} ${listening.state === 'on' ? 'ripple' : ''}`}>
               {listening.state === 'on' ? <><Stop /><Bars level={listening.level} /><span className="sr-only sm:not-sr-only">Stop</span></>
-                : hearing ? <><Spinner /><span className="sr-only sm:not-sr-only">Starting</span></>
+                : hearing ? <><Spinner /><span className="sr-only sm:not-sr-only">{listening.state === 'starting' ? 'Starting' : 'Finishing'}</span></>
                 : <><Mic /><span className="sr-only sm:not-sr-only">Talk</span></>}
             </button>
           )}
