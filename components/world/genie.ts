@@ -24,10 +24,10 @@ class Spring {
 const springs = (at: Vec, stiff?: number, damp?: number) => at.map(x => new Spring(x, stiff, damp));
 
 const POSES: Record<Mood, { left: Vec; right: Vec; lean: number; tilt: number; brows: number }> = {
-  idle: { left: [-1.02, 0.02, 0.36], right: [1.02, 0.02, 0.36], lean: 0, tilt: 0, brows: 0 },
-  listening: { left: [-1, -0.05, 0.42], right: [0.86, 0.66, 0.34], lean: 0.2, tilt: -0.17, brows: 0.05 },
-  thinking: { left: [-0.95, -0.12, 0.4], right: [0.42, 0.06, 0.86], lean: -0.02, tilt: 0.12, brows: 0.035 },
-  speaking: { left: [-1.06, 0.2, 0.52], right: [1.06, 0.2, 0.52], lean: 0.08, tilt: 0, brows: 0.03 },
+  idle: { left: [-0.84, 0.02, 0.36], right: [0.84, 0.02, 0.36], lean: 0, tilt: 0, brows: 0 },
+  listening: { left: [-0.84, -0.05, 0.42], right: [0.88, 0.66, 0.3], lean: 0.2, tilt: -0.17, brows: 0.05 },
+  thinking: { left: [-0.84, -0.05, 0.4], right: [0.66, 0.02, 0.3], lean: -0.02, tilt: 0.12, brows: 0.035 },
+  speaking: { left: [-0.9, 0.12, 0.5], right: [0.9, 0.12, 0.5], lean: 0.08, tilt: 0, brows: 0.03 },
   offering: { left: [-0.5, -0.56, 0.9], right: [0.5, -0.56, 0.9], lean: 0.1, tilt: 0, brows: 0.05 },
   celebrating: { left: [-1, 1.12, 0.2], right: [1, 1.12, 0.2], lean: -0.06, tilt: 0, brows: 0.07 },
 };
@@ -135,7 +135,7 @@ export class Genie implements Actor {
     this.mouth = mesh(new THREE.SphereGeometry(0.17, 28, 20, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), clay('#5b1230', 0.8, { side: THREE.DoubleSide }), [0, -0.12, 0.57], [0, 0, 0], [1, 0.6, 0.5]);
     this.head.add(...this.eyes, ...this.brows, this.smile, this.mouth, at(turban(), [0, 0.52, -0.05], [-0.16, 0, 0], 0.92));
 
-    this.ladle = at(group(mesh(new THREE.CylinderGeometry(0.035, 0.028, 1.5, 14), clay('#8a5128', 0.4), [0, -0.3, 0]), mesh(new THREE.SphereGeometry(0.17, 24, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), metal('#dfe3e6', 0.25), [0, -1.02, 0])), [0, 0, 0]);
+    this.ladle = at(group(mesh(new THREE.CylinderGeometry(0.035, 0.028, 1.25, 14), clay('#8a5128', 0.4), [0, -0.27, 0]), mesh(new THREE.SphereGeometry(0.17, 24, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), metal('#dfe3e6', 0.25), [0, -0.86, 0], [0, 0, 0], 0.8)), [0, 0, 0]);
     this.hands[1].add(this.ladle);
 
     orbiting.forEach((name, i) => this.orbit.add(at(cook(name), [0, 0, 0], [0.35, i, 0], 0.4)));
@@ -176,9 +176,9 @@ export class Genie implements Actor {
   }
 
   fit(aspect: number) {
-    // Everything that matters is about 3.5 wide and 3.9 tall.
+    // Everything that matters is about 4.1 wide and 4 tall.
     const tall = 3.95 / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
-    this.away = Math.max(tall, (3.3 / 2 / Math.tan((this.camera.fov * Math.PI) / 360)) / aspect) + 0.6;
+    this.away = Math.max(tall, (4.1 / 2 / Math.tan((this.camera.fov * Math.PI) / 360)) / aspect) + 0.6;
     this.camera.position.set(0, 2.35, this.away);
     this.camera.lookAt(0, 1.78, 0);
   }
@@ -237,24 +237,24 @@ export class Genie implements Actor {
     [pose.left, pose.right].forEach((target, h) => {
       const s = h ? 1 : -1;
       const wave = mood === 'celebrating' ? Math.sin(time * 11 + h * 2) * 0.13 : mood === 'speaking' ? Math.sin(time * 4 + h * 2.2) * 0.1 * (0.4 + loud) : Math.sin(time * 1.7 + h * 1.4) * 0.04;
-      const stir: Vec = mood === 'thinking' && h ? [Math.cos(time * 4) * 0.22, 0, Math.sin(time * 4) * 0.14] : [0, 0, 0];
+      const stir: Vec = mood === 'thinking' && h ? [Math.cos(time * 4) * 0.07, 0, Math.sin(time * 4) * 0.07] : [0, 0, 0];
       const o = this.hands[h].position;
       const [x, y, z] = this.handAt[h].map((spring, k) => spring.to(target[k] + stir[k], dt));
       o.set(top.x * 0.7 + x, headY - 0.42 + y + wave, top.z + z);
-      this.hands[h].rotation.set(mood === 'offering' ? -1.2 : mood === 'thinking' && h ? 0.25 : 0, mood === 'listening' && h ? -0.9 : 0, mood === 'celebrating' ? -s * 0.35 + wave : mood === 'offering' ? 0 : s * -0.2);
+      this.hands[h].rotation.set(mood === 'offering' ? -1.2 : mood === 'thinking' && h ? 0.12 + Math.sin(time * 4) * 0.1 : 0, mood === 'listening' && h ? -0.9 : 0, mood === 'celebrating' ? -s * 0.35 + wave : mood === 'offering' ? 0 : mood === 'thinking' && h ? -0.3 + Math.cos(time * 4) * 0.1 : s * -0.2);
       this.hands[h].scale.setScalar(Math.max(0.01, up));
     });
     this.ladle.scale.setScalar(damp(this.ladle.scale.x, mood === 'thinking' ? 1 : 0.001, 10, dt));
 
     // Food circles while Genie waits, and hurries while it searches.
     this.around += this.speed.to(mood === 'thinking' ? 1.5 : 0.26, dt) * dt;
-    const room = Math.min(1.72, this.camera.aspect * 1.45);
-    const shown = mood === 'offering' || mood === 'celebrating' ? 0 : 1;
+        const shown = mood === 'offering' || mood === 'celebrating' ? 0 : 1;
     this.orbit.children.forEach((o, i, all) => {
       const a = this.around + (i / all.length) * Math.PI * 2;
-      o.position.set(Math.cos(a) * Math.max(1.25, room), 1.75 + Math.sin(a * 2 + i) * 0.3 + Math.sin(a) * -0.35, Math.sin(a) * 1.25);
+      // A tilted ring: low in front of the pot and high behind the turban, so nothing crosses the hands or the face.
+      o.position.set(Math.cos(a) * 1.66, 1.72 - Math.sin(a) * 1.05 + Math.sin(time + i * 2) * 0.05, Math.sin(a) * 1.5);
       o.rotation.y += dt * 0.6;
-      const size = (i < all.length - 2 ? 0.36 : 0.8) * up * (0.82 + Math.sin(a) * 0.18);
+      const size = (i < all.length - 2 ? 0.3 : 0.7) * up * (0.82 + Math.sin(a) * 0.18);
       o.scale.setScalar(damp(o.scale.x, shown ? size : 0.001, 7, dt));
     });
 
