@@ -75,13 +75,11 @@ interface ChatInput {
 /** Answers one message. The reply streams out, and is saved once it is complete. */
 export async function chat({ db, user, text: input, confirmed, spoken = false, model, reader }: ChatInput): Promise<ReadableStream<UIMessageChunk>> {
   const text = parse(messageText, input);
-  await checkLimits(db, user);
   const started = Date.now();
-  const history = await loadHistory(db, user.id);
+  const [history, earlier] = await Promise.all([loadHistory(db, user.id), recentUserTexts(db, user.id), checkLimits(db, user)]);
   const message: UIMessage = { id: generateId(), role: 'user', parts: [{ type: 'text', text }] };
   await saveMessage(db, user.id, message);
   const pending = pendingConfirmation(history.at(-1));
-  const texts = await recentUserTexts(db, user.id);
 
   return createUIMessageStream({
     generateId,
@@ -90,7 +88,7 @@ export async function chat({ db, user, text: input, confirmed, spoken = false, m
     onEnd: ({ responseMessage }) => saveMessage(db, user.id, responseMessage),
     execute: async ({ writer }) => {
       // First understand, then act. If reading fails, nothing counts as a yes and the profile still applies.
-      const reading = await read(texts, pending && answerOf(history.at(-1)!), reader).catch(error => (console.error(error), null));
+      const reading = await read([...earlier, text], pending && answerOf(history.at(-1)!), reader).catch(error => (console.error(error), null));
       // From here on "I'm allergic to soy" counts like the profile, in every tool.
       const eater = reading ? stricter(user, reading.limits) : user;
       const handler = createMcpHandler(() => buildServer(db, eater));
@@ -204,10 +202,8 @@ class Turn {
 
   /** Lets the agent work on the request, then makes sure that a changed cart always ends in an up-to-date preview. */
   async think(): Promise<void> {
-    const versionBefore = await this.cartVersion();
-    const { place_order: _withheld, ...mcpTools } = await this.o.client.tools();
-    const tools = forModel(mcpTools as ToolSet);
-    const { steps, failed } = await this.stream(await this.instructions(), tools);
+    const [versionBefore, { place_order: _withheld, ...mcpTools }, instructions] = await Promise.all([this.cartVersion(), this.o.client.tools(), this.instructions()]);
+    const { steps, failed } = await this.stream(instructions, forModel(mcpTools as ToolSet));
 
     const results = steps.flatMap(s => s.toolResults);
     const shown = results.findLast(r => r.toolName === 'preview_order' && !(r.output as ToolResult).isError);
